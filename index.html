@@ -1,0 +1,2414 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>侏羅紀地心探險：軟件特許使用權鑽探大挑戰</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: "Microsoft JhengHei", "PingFang HK", "Noto Sans TC", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at center, #1b2e1e 0%, #090d0a 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 嚴格統一尺寸：900 x 680 (侏羅紀黑金工業邊框) */
+    #game-wrapper {
+      width: 900px;
+      height: 680px;
+      background: #140f0c;
+      border-radius: 18px;
+      border: 6px solid #e5a93c;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.95), 0 0 0 3px #8c1d18, inset 0 0 20px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 頂部單行極簡儀表板 (固定高度 56px，強制單行不換行) */
+    #status-bar {
+      height: 56px;
+      background: linear-gradient(180deg, #2b1d16 0%, #170f0b 100%);
+      border-bottom: 4px solid #d48b28;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 12px;
+      color: #fff8e7;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      z-index: 5;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    }
+    .hud-section {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .hud-pill {
+      background: rgba(0, 0, 0, 0.55);
+      padding: 4px 9px;
+      border-radius: 18px;
+      border: 1px solid rgba(229, 169, 60, 0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .hud-pill b {
+      color: #ffcc00;
+      font-size: 14px;
+    }
+    #shield-badge {
+      background: rgba(2, 136, 209, 0.3);
+      border-color: #29b6f6;
+      color: #b3e5fc;
+    }
+    #shield-badge.active {
+      background: linear-gradient(90deg, #0288d1, #00acc1);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(41, 182, 246, 0.6);
+    }
+    #boost-badge {
+      background: rgba(46, 125, 50, 0.45);
+      border: 1px solid #81c784;
+      color: #e8f5e9;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    #boost-badge.boosting {
+      background: linear-gradient(90deg, #f57f17, #ffca28);
+      color: #1a0f0a;
+      border-color: #fff;
+      box-shadow: 0 0 12px rgba(255, 202, 40, 0.8);
+    }
+    #boost-badge.cooldown {
+      background: rgba(66, 66, 66, 0.6);
+      border-color: #757575;
+      color: #bdbdbd;
+    }
+
+    /* 頂部迷你寶石色標（單行整合） */
+    .mini-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 4px 9px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .mini-gem {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .dot-diamond {
+      width: 9px;
+      height: 9px;
+      display: inline-block;
+      transform: rotate(45deg);
+      border: 1px solid #fff;
+    }
+
+    /* 遊戲中途退出鍵 */
+    #exit-btn {
+      background: linear-gradient(180deg, #c62828 0%, #8e0000 100%);
+      color: #fff;
+      border: 1px solid #ff8a80;
+      padding: 5px 11px;
+      border-radius: 16px;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    #exit-btn:hover {
+      filter: brightness(1.15);
+    }
+    #exit-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 遊戲畫布區 (全視野 888 x 612) */
+    #canvas-container {
+      width: 888px;
+      height: 612px;
+      position: relative;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 888px;
+      height: 612px;
+    }
+
+    /* 侏羅紀公園風格首頁與結算覆蓋層 */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(62, 39, 35, 0.94) 0%, rgba(15, 18, 14, 0.98) 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+      padding: 20px 26px;
+      text-align: center;
+      color: #fdf5e6;
+    }
+    .jp-banner {
+      background: linear-gradient(180deg, #b71c1c 0%, #7f0000 100%);
+      border: 3px solid #ffca28;
+      padding: 7px 26px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.8);
+      margin-bottom: 8px;
+    }
+    .overlay h1 {
+      font-size: 28px;
+      color: #ffca28;
+      margin: 0;
+      text-shadow: 0 3px 0 #000, 0 5px 12px rgba(0,0,0,0.9);
+      letter-spacing: 1px;
+    }
+    .overlay p.subtitle {
+      font-size: 14px;
+      color: #ffe0b2;
+      max-width: 780px;
+      margin: 0 0 12px 0;
+      line-height: 1.4;
+    }
+
+    /* 首頁玩法說明橫幅 */
+    .how-to-play-box {
+      width: 800px;
+      background: rgba(255, 202, 40, 0.12);
+      border: 2px solid #ffca28;
+      border-radius: 12px;
+      padding: 9px 14px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      font-size: 12.5px;
+      color: #fffde7;
+      box-shadow: inset 0 0 12px rgba(255, 202, 40, 0.15);
+    }
+    .how-step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-align: left;
+    }
+    .how-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    /* 四色軟件寶石圖鑑卡 */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      width: 800px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .legend-card {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 9px 13px;
+      border-radius: 10px;
+      border-left: 6px solid #ffd54f;
+      font-size: 12.5px;
+      line-height: 1.38;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .legend-card strong {
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .depth-guide {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      width: 800px;
+    }
+    .depth-step {
+      flex: 1;
+      background: rgba(0,0,0,0.45);
+      border: 1px solid #795548;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #d7ccc8;
+    }
+    .depth-step strong {
+      display: block;
+      color: #ffca28;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .start-btn {
+      background: linear-gradient(180deg, #ffca28 0%, #e65100 100%);
+      color: #1a0f0a;
+      border: 3px solid #fff8e1;
+      padding: 11px 44px;
+      font-size: 19px;
+      font-weight: 900;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #8c3100, 0 10px 25px rgba(0,0,0,0.8);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .start-btn:hover {
+      filter: brightness(1.1);
+    }
+    .start-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #8c3100;
+    }
+
+    /* 🏆 精簡版結算畫面卡片 */
+    .summary-card {
+      width: 640px;
+      background: rgba(20, 14, 10, 0.9);
+      border: 3px solid #ffca28;
+      border-radius: 18px;
+      padding: 24px 30px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+      margin-bottom: 20px;
+    }
+    .summary-score-row {
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: 24px;
+      margin: 10px 0 18px 0;
+      padding-bottom: 14px;
+      border-bottom: 2px dashed rgba(255, 202, 40, 0.35);
+    }
+    .big-score {
+      font-size: 36px;
+      font-weight: 900;
+      color: #ffca28;
+      text-shadow: 0 3px 10px rgba(255, 202, 40, 0.4);
+    }
+    .big-depth {
+      font-size: 20px;
+      color: #ffe0b2;
+      font-weight: bold;
+    }
+    .gem-counts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .gem-count-item {
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 12px 8px;
+      border-top: 4px solid #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .gem-count-item .g-name {
+      font-size: 13px;
+      color: #eceff1;
+      font-weight: bold;
+    }
+    .gem-count-item .g-num {
+      font-size: 24px;
+      font-weight: 900;
+      color: #fff;
+    }
+    .summary-comment-box {
+      background: linear-gradient(90deg, rgba(183, 28, 28, 0.25), rgba(255, 202, 40, 0.18), rgba(183, 28, 28, 0.25));
+      border: 1px solid rgba(255, 202, 40, 0.5);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fffde7;
+      line-height: 1.45;
+    }
+    .summary-btn-group {
+      display: flex;
+      gap: 16px;
+    }
+    .secondary-btn {
+      background: linear-gradient(180deg, #546e7a 0%, #37474f 100%);
+      color: #fff;
+      border: 3px solid #cfd8dc;
+      padding: 11px 32px;
+      font-size: 18px;
+      font-weight: 900;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #1c262b, 0 10px 20px rgba(0,0,0,0.6);
+    }
+    .secondary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #1c262b;
+    }
+
+    /* 💎 採集寶石後的問答彈出視窗 */
+    #quiz-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(10, 8, 6, 0.88);
+      backdrop-filter: blur(3px);
+      z-index: 30;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .quiz-box {
+      width: 700px;
+      background: linear-gradient(180deg, #fbf0d9 0%, #e6cba0 100%);
+      border: 5px solid #b71c1c;
+      outline: 3px solid #ffca28;
+      border-radius: 18px;
+      padding: 22px 26px;
+      color: #2b1b12;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.95);
+      text-align: left;
+    }
+    .quiz-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px dashed #8d6e63;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .quiz-gem-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 30px;
+      color: #fff;
+      font-weight: 900;
+      font-size: 16px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    }
+    .quiz-depth-tag {
+      font-size: 14px;
+      font-weight: 900;
+      color: #5d4037;
+    }
+    .quiz-question {
+      font-size: 18.5px;
+      font-weight: 900;
+      color: #1f120b;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .option-btn {
+      background: #fffdf9;
+      border: 2px solid #a1887f;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 15px;
+      font-weight: bold;
+      color: #2b1b12;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+      line-height: 1.35;
+    }
+    .option-btn:hover:not(:disabled) {
+      background: #fff8e1;
+      border-color: #e65100;
+      transform: translateX(4px);
+    }
+    .option-btn.correct {
+      background: #c8e6c9;
+      border-color: #2e7d32;
+      color: #1b5e20;
+    }
+    .option-btn.wrong {
+      background: #ffcdd2;
+      border-color: #c62828;
+      color: #b71c1c;
+    }
+
+    #quiz-feedback-panel {
+      display: none;
+      border-top: 2px solid #bcaaa4;
+      padding-top: 12px;
+      margin-top: 8px;
+    }
+    .fb-result-title {
+      font-size: 18px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+    .fb-explanation {
+      font-size: 14px;
+      line-height: 1.5;
+      background: rgba(255,255,255,0.68);
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 9px;
+      color: #2b1b12;
+    }
+    .fb-encouragement {
+      font-size: 13.5px;
+      font-style: italic;
+      font-weight: bold;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      background: rgba(183, 28, 28, 0.1);
+      border-left: 4px solid #b71c1c;
+      color: #4e342e;
+    }
+    .continue-btn {
+      background: linear-gradient(180deg, #2e7d32 0%, #1b5e20 100%);
+      color: #fff;
+      border: 2px solid #a5d6a7;
+      width: 100%;
+      padding: 11px;
+      font-size: 17px;
+      font-weight: 900;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0d3b10;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- 頂部單行極簡狀態欄 (強制一行不換行) -->
+  <div id="status-bar">
+    <div class="hud-section">
+      <div class="hud-pill">❤️ <b id="lives-display">❤️❤️❤️❤️❤️</b></div>
+      <div class="hud-pill" id="shield-badge">🛡️ <span id="shield-status">無</span></div>
+      <div class="hud-pill" id="boost-badge" title="按空白鍵加速">⚡ <span id="boost-status">加速就緒 [Space]</span></div>
+      <div class="hud-pill">📏 <b id="depth-display">0 m</b></div>
+      <div class="hud-pill">🏆 <b id="score-display">0</b></div>
+    </div>
+    <div class="hud-section">
+      <div class="mini-legend">
+        <span class="mini-gem"><i class="dot-diamond" style="background:#ffca28;"></i>商用</span>
+        <span class="mini-gem"><i class="dot-diamond" style="background:#ab47bc;"></i>共享</span>
+        <span class="mini-gem"><i class="dot-diamond" style="background:#29b6f6;"></i>免費</span>
+        <span class="mini-gem"><i class="dot-diamond" style="background:#2ecc71;"></i>開源</span>
+      </div>
+      <button id="exit-btn" title="返回首頁 (Esc)">🚪 退出</button>
+    </div>
+  </div>
+
+  <!-- 遊戲畫布區 (888 x 612) -->
+  <div id="canvas-container">
+    <canvas id="gameCanvas" width="888" height="612"></canvas>
+  </div>
+
+  <!-- 💎 寶石鑑定問答視窗 -->
+  <div id="quiz-overlay">
+    <div class="quiz-box">
+      <div class="quiz-header">
+        <div id="quiz-gem-badge" class="quiz-gem-badge">
+          👑 採集到：琥珀黃寶石（商用軟件）
+        </div>
+        <div id="quiz-depth-tag" class="quiz-depth-tag">📍 挖掘深度：120 m</div>
+      </div>
+
+      <div id="quiz-question" class="quiz-question">
+        題目載入中...
+      </div>
+
+      <div id="options-list" class="options-list"></div>
+
+      <div id="quiz-feedback-panel">
+        <div id="fb-result-title" class="fb-result-title"></div>
+        <div id="fb-explanation" class="fb-explanation"></div>
+        <div id="fb-encouragement" class="fb-encouragement"></div>
+        <button id="continue-btn" class="continue-btn">🚜 繼續深入地心開採</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🏠 首頁大廳畫面 (包含完整玩法介紹) -->
+  <div id="menu-overlay" class="overlay">
+    <div class="jp-banner">
+      <h1>🦖 侏羅紀地心探險：軟件特許權大開採</h1>
+    </div>
+    <p class="subtitle">
+      歡迎來到侏羅紀琥珀礦區！駕駛重型探勘鑽頭車深入遠古地層，收集代表四種軟件特許權的<strong>璀璨寶石</strong>並完成基因文獻鑑定！
+    </p>
+
+    <!-- 遊戲玩法介紹 (僅在首頁展示) -->
+    <div class="how-to-play-box">
+      <div class="how-step">
+        <span class="how-icon">🕹️</span>
+        <div><strong>左右操控鑽頭</strong><br>按【◀/▶】、【A/D】或【滑鼠移動】</div>
+      </div>
+      <div class="how-step">
+        <span class="how-icon">⚡</span>
+        <div><strong>空白鍵渦輪加速</strong><br>按【Space】衝刺一段時間(需冷卻)</div>
+      </div>
+      <div class="how-step">
+        <span class="how-icon">🛡️</span>
+        <div><strong>稀有地底道具</strong><br>保護罩擋1次攻擊；紅藥水回1顆心</div>
+      </div>
+      <div class="how-step">
+        <span class="how-icon">🦖</span>
+        <div><strong>閃避化石與毒蠍</strong><br>越深越多恐龍頭骨化石與毒蠍阻礙！</div>
+      </div>
+    </div>
+
+    <div class="legend-grid">
+      <div class="legend-card" style="border-left-color: #ffca28;">
+        <strong>🟡 琥珀黃寶石：商用軟件 (Commercial)</strong><br>
+        須先付費購買許可證才可使用，以營利為目的，不公開原始碼（如 MS Office、Windows、Photoshop）。
+      </div>
+      <div class="legend-card" style="border-left-color: #ab47bc;">
+        <strong>🟣 紫晶寶石：共享軟件 (Shareware)</strong><br>
+        「先試後買」模式，提供免費試用期或功能限制，期滿須付費解鎖（如 WinRAR、防毒試用版）。
+      </div>
+      <div class="legend-card" style="border-left-color: #29b6f6;">
+        <strong>🔵 深海藍寶石：免費軟件 (Freeware)</strong><br>
+        完全免費無限期使用，但開發者保留版權，不公開原始碼（如 Chrome、Acrobat Reader、Skype）。
+      </div>
+      <div class="legend-card" style="border-left-color: #2ecc71;">
+        <strong>🟢 翡翠綠寶石：開放源碼軟件 (Open Source)</strong><br>
+        公開原始碼（Source Code），允許任何人自由檢視、修改及再發佈（如 Linux、7-Zip、Python、VLC）。
+      </div>
+    </div>
+
+    <div class="depth-guide">
+      <div class="depth-step">
+        <strong>🌿 0m - 150m 侏羅紀叢林泥層</strong>
+        地質鬆軟，偶有玄武頑石，適合熟悉鑽頭操控與寶石鑑定。
+      </div>
+      <div class="depth-step">
+        <strong>🦖 150m - 400m 恐龍骨骼化石層</strong>
+        大量出現「霸王龍頭骨、菊石與肋骨化石」阻擋，鑽頭速度提升！
+      </div>
+      <div class="depth-step">
+        <strong>🌋 400m+ 地心熔岩與毒蠍深淵</strong>
+        高溫熔岩地層！除了密集恐龍化石，更有移動遠古毒蠍橫行！
+      </div>
+    </div>
+
+    <button id="start-btn" class="start-btn">⛏️ 啟動侏羅紀鑽頭車！出發</button>
+  </div>
+
+  <!-- 🏆 精簡版結算畫面 (初始隱藏) -->
+  <div id="summary-overlay" class="overlay" style="display: none;">
+    <div class="jp-banner">
+      <h1>🏁 侏羅紀地心探險結算報告</h1>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-score-row">
+        <div>總積分：<span id="sum-score" class="big-score">0</span> 分</div>
+        <div class="big-depth">📏 下掘深度：<span id="sum-depth">0</span> m</div>
+      </div>
+
+      <div style="font-size: 14px; color: #ffe0b2; margin-bottom: 10px; font-weight: bold;">
+        💎 各類軟件特許權寶石開採數量：
+      </div>
+
+      <div class="gem-counts-grid">
+        <div class="gem-count-item" style="border-top-color: #ffca28;">
+          <span style="font-size: 20px;">👑</span>
+          <span class="g-name">商用軟件</span>
+          <span id="count-commercial" class="g-num" style="color: #ffca28;">0</span>
+        </div>
+        <div class="gem-count-item" style="border-top-color: #ab47bc;">
+          <span style="font-size: 20px;">⏳</span>
+          <span class="g-name">共享軟件</span>
+          <span id="count-shareware" class="g-num" style="color: #ce93d8;">0</span>
+        </div>
+        <div class="gem-count-item" style="border-top-color: #29b6f6;">
+          <span style="font-size: 20px;">🎁</span>
+          <span class="g-name">免費軟件</span>
+          <span id="count-freeware" class="g-num" style="color: #81d4fa;">0</span>
+        </div>
+        <div class="gem-count-item" style="border-top-color: #2ecc71;">
+          <span style="font-size: 20px;">🔓</span>
+          <span class="g-name">開放源碼</span>
+          <span id="count-opensource" class="g-num" style="color: #a5d6a7;">0</span>
+        </div>
+      </div>
+
+      <div id="sum-comment" class="summary-comment-box">
+        ⭐⭐⭐⭐⭐ 評語載入中...
+      </div>
+    </div>
+
+    <div class="summary-btn-group">
+      <button id="retry-btn" class="start-btn">🔄 再次展開鑽探</button>
+      <button id="back-home-btn" class="secondary-btn">🏠 返回首頁</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // === 四大軟件寶石設定 ===
+  const GEM_CATEGORIES = {
+    COMMERCIAL: {
+      key: "COMMERCIAL",
+      name: "商用軟件",
+      gemName: "琥珀黃寶石",
+      color: "#ffca28",
+      dark: "#c68400",
+      light: "#fff8e1",
+      glow: "rgba(255, 202, 40, 0.55)",
+      icon: "👑"
+    },
+    SHAREWARE: {
+      key: "SHAREWARE",
+      name: "共享軟件",
+      gemName: "紫晶寶石",
+      color: "#ab47bc",
+      dark: "#6a1b9a",
+      light: "#f3e5f5",
+      glow: "rgba(171, 71, 188, 0.55)",
+      icon: "⏳"
+    },
+    FREEWARE: {
+      key: "FREEWARE",
+      name: "免費軟件",
+      gemName: "深海藍寶石",
+      color: "#29b6f6",
+      dark: "#0277bd",
+      light: "#e1f5fe",
+      glow: "rgba(41, 182, 246, 0.55)",
+      icon: "🎁"
+    },
+    OPENSOURCE: {
+      key: "OPENSOURCE",
+      name: "開放源碼軟件",
+      gemName: "翡翠綠寶石",
+      color: "#2ecc71",
+      dark: "#1b8045",
+      light: "#e8f8f5",
+      glow: "rgba(46, 204, 113, 0.55)",
+      icon: "🔓"
+    }
+  };
+
+  // === 題庫：共 32 道題目（每個範疇 8 題） ===
+  const QUESTION_POOLS = {
+    COMMERCIAL: [
+      {
+        q: "你採集到代表【商用軟件】的琥珀黃寶石！請問以下哪項是商用軟件的核心特徵？",
+        options: [
+          "用戶必須先付費購買軟件許可證才可合法安裝使用，且不公開原始碼",
+          "用戶可免費試用 30 天，期滿後才決定是否付款",
+          "完全免費下載，且允許任何人修改程式內部源碼"
+        ],
+        ans: 0,
+        exp: "【商用軟件】由企業以營利為目的開發，用戶必須先付費購買授權（License）才可合法使用，且原始碼屬於商業機密不會公開。"
+      },
+      {
+        q: "關於【商用軟件】的日常例子，以下哪一組軟件全部屬於商用軟件？",
+        options: [
+          "Linux Ubuntu 作業系統 及 7-Zip 壓縮軟件",
+          "Microsoft Office 盒裝版 及 Windows 11 專業版",
+          "Google Chrome 瀏覽器 及 WhatsApp 桌面版"
+        ],
+        ans: 1,
+        exp: "Microsoft Office 盒裝版及 Windows 11 專業版均須付費購買授權或產品金鑰（Product Key）才可合法啟用，屬於典型的【商用軟件】。"
+      },
+      {
+        q: "購買【商用軟件】時，包裝或電郵通常會附帶什麼來驗證用戶的合法授權？",
+        options: [
+          "軟件的完整底層原始碼（Source Code）檔案",
+          "一組唯一的「產品金鑰（Product Key / 序號）」或已授權帳戶",
+          "允許自由轉售給他人的公開版權轉讓書"
+        ],
+        ans: 1,
+        exp: "【商用軟件】通常需要輸入「產品金鑰（Product Key）」或登入已付費的授權帳號來啟動（Activate）全部功能。"
+      },
+      {
+        q: "對於已付費購買的【商用軟件】（單機一機一授權版），用戶可以進行以下哪種行為？",
+        options: [
+          "按許可證規定在指定數量的電腦上安裝及使用",
+          "將軟件安裝檔連同金鑰放上論壇供網民免費下載",
+          "反編譯並修改軟件原始碼，換上自己的名字出售"
+        ],
+        ans: 0,
+        exp: "購買【商用軟件】只是購買其「使用許可權」，用戶須遵守最終用戶許可協議（EULA）在指定裝置使用，嚴禁未經授權複製、散播或修改。"
+      },
+      {
+        q: "為什麼【商用軟件】的開發商通常「不會」公開軟件的原始碼？",
+        options: [
+          "因為原始碼檔案太大，互聯網無法傳送",
+          "為了保護企業的商業機密、核心技術及保障營利收入",
+          "因為商用軟件沒有使用任何程式語言編寫"
+        ],
+        ans: 1,
+        exp: "【商用軟件】仰賴銷售授權獲利，不公開原始碼可防止競爭對手抄襲核心演算法，並避免軟件被輕易破解。"
+      },
+      {
+        q: "近年許多【商用軟件】（例如 Adobe Creative Cloud 或 Microsoft 365）改用什麼收費模式？",
+        options: [
+          "按月或按年付費的「訂閱制（Subscription）」雲端授權模式",
+          "完全免費並開放全球網民自由修改源碼",
+          "由政府全額資助所有私人企業免費使用"
+        ],
+        ans: 0,
+        exp: "現代【商用軟件】除了傳統一次買斷盒裝版外，廣泛採用按月或按年付費的「訂閱制（SaaS）」，期間可持續獲得更新與雲端服務。"
+      },
+      {
+        q: "如果一間中學需要為電腦室 40 部電腦安裝【商用軟件】，最合適且合法的做法是什麼？",
+        options: [
+          "只購買 1 套單機版，然後複製安裝到全部 40 部電腦",
+          "向軟件商購買「多用戶許可證（Multi-user / Site License）」或教育批量授權",
+          "在網上搜尋破解版（Crack）安裝以節省學校經費"
+        ],
+        ans: 1,
+        exp: "學校或機構在多部電腦部署【商用軟件】時，應購買「多用戶許可證」或「場地許可證（Site License）」，既合法亦通常享有教育優惠。"
+      },
+      {
+        q: "商業遊戲大作（例如 Nintendo Switch 的付費盒裝遊戲或 Steam 上的付費買斷制遊戲）屬於哪一類軟件？",
+        options: [
+          "開放源碼軟件 (Open Source Software)",
+          "免費軟件 (Freeware)",
+          "商用軟件 (Commercial Software)"
+        ],
+        ans: 2,
+        exp: "必須先付費購買才可遊玩、受版權保護且不公開遊戲底層源碼的買斷制商業遊戲，完全屬於【商用軟件】。"
+      }
+    ],
+    SHAREWARE: [
+      {
+        q: "你採集到代表【共享軟件】的紫晶寶石！請問共享軟件採用哪一種推廣模式？",
+        options: [
+          "「先試後買」模式，提供免費試用期，期滿後須付費才可繼續使用",
+          "永久免費使用所有功能，且公開所有原始碼",
+          "必須先支付全額費用才可下載安裝程式"
+        ],
+        ans: 0,
+        exp: "【共享軟件（Shareware）】主打「先試後買（Try before you buy）」，讓用戶免費試用一段時間（如 30 天），滿意後再付費購買完整版。"
+      },
+      {
+        q: "以下哪一個是【共享軟件】最經典的日常例子？",
+        options: [
+          "WinRAR 壓縮軟件（提供免費試用期，期滿後會彈出提醒購買視窗）",
+          "Python 程式語言及 LibreOffice 文書軟件",
+          "Windows 11 盒裝零售版作業系統"
+        ],
+        ans: 0,
+        exp: "WinRAR 是非常著名的【共享軟件】，允許用戶免費試用，試用期過後每次開啟都會彈出購買授權的提醒視窗（Nag Screen）。"
+      },
+      {
+        q: "除了限制「試用日數（如 30 天）」外，【共享軟件】還常採用什麼方式來吸引付費？",
+        options: [
+          "免費試用版只開放基本功能（或輸出加上浮水印），付費才解鎖專業功能",
+          "公開全部原始碼讓用戶自己編譯",
+          "禁止用戶在電腦上安裝任何其他軟件"
+        ],
+        ans: 0,
+        exp: "許多【共享軟件】（如剪片或修圖軟件）在試用版會限制進階功能或加上浮水印，用戶付費升級至完整版後即可解鎖限制。"
+      },
+      {
+        q: "【共享軟件】對消費者而言有什麼主要好處？",
+        options: [
+          "可以直接獲得軟件的版權並將其改名出售",
+          "在決定付費購買前，能親身體驗軟件是否符合自己的需求與電腦相容性",
+          "試用期滿後就自動變成開放源碼軟件"
+        ],
+        ans: 1,
+        exp: "【共享軟件】降低了消費者的決策風險，讓用戶先親身測試功能與相容性，確認合用後才付費購買。"
+      },
+      {
+        q: "某防毒軟件提供「30天全功能免費試用」，試用期過後必須輸入付費序號才能繼續更新病毒庫。這屬於：",
+        options: [
+          "免費軟件 (Freeware)",
+          "開放源碼軟件 (Open Source Software)",
+          "共享軟件 (Shareware)"
+        ],
+        ans: 2,
+        exp: "設有免費試用期限（30天）、期滿後需付費才能繼續享有服務或功能，正是【共享軟件】的標準特徵。"
+      },
+      {
+        q: "某影片剪輯軟件可免費下載剪片，但匯出影片時畫面中央會強制印上大大的公司浮水印，需付費購買專業版才可移除。這屬於：",
+        options: [
+          "共享軟件 (Shareware)",
+          "開放源碼軟件 (Open Source Software)",
+          "公共領域軟件 (Public Domain)"
+        ],
+        ans: 0,
+        exp: "透過限制部分功能或加上浮水印讓用戶免費試用體驗，需付費才可獲得無限制完整版的模式，屬於【共享軟件】。"
+      },
+      {
+        q: "用戶在免費試用期內使用【共享軟件】時，是否可以查看或修改它的原始碼（Source Code）？",
+        options: [
+          "可以，所有共享軟件都會公開原始碼",
+          "不可以，共享軟件同樣受版權保護且不公開原始碼",
+          "只要試用超過 10 天就會自動公開原始碼"
+        ],
+        ans: 1,
+        exp: "【共享軟件】與商用軟件一樣是封閉源碼（Closed Source）的，開發者保留版權，用戶無論是否付費都不能修改其原始碼。"
+      },
+      {
+        q: "當【共享軟件】的免費試用期屆滿後，如果用戶仍想繼續合法使用該軟件，應該怎樣做？",
+        options: [
+          "將電腦的系統日期不斷調回過去以逃避檢查",
+          "向開發商付費註冊，購買正式版許可證（License Key）",
+          "到非法網站下載註冊機（Keygen）破解軟件"
+        ],
+        ans: 1,
+        exp: "試用期滿後，用戶應向開發商付費購買正式授權金鑰，否則應將軟件從電腦中卸載（Uninstall）。"
+      }
+    ],
+    FREEWARE: [
+      {
+        q: "你採集到代表【免費軟件】的深海藍寶石！請問免費軟件（Freeware）有什麼特點？",
+        options: [
+          "完全免費且可無限期使用，但開發者保留版權，且「不會」公開原始碼",
+          "只可免費試用 7 天，之後必須付費",
+          "公開所有原始碼，任何人都可以隨意修改並拿去賣錢"
+        ],
+        ans: 0,
+        exp: "【免費軟件】讓用戶免費且無限期使用，但開發者依然保留軟件版權（Copyright），且不會公開原始碼。"
+      },
+      {
+        q: "以下哪一組日常軟件屬於【免費軟件（Freeware）】？",
+        options: [
+          "Google Chrome 瀏覽器、Adobe Acrobat Reader PDF 閱讀器",
+          "Microsoft Office 365 付費版、Adobe Photoshop CC",
+          "Linux Ubuntu 作業系統、LibreOffice"
+        ],
+        ans: 0,
+        exp: "Google Chrome 及 Acrobat Reader 均可免費無限期下載及使用，但原廠不公開其底層原始碼，屬於【免費軟件】。"
+      },
+      {
+        q: "用戶下載並使用【免費軟件】時，以下哪一項行為是「違法或不被允許」的？",
+        options: [
+          "不花一分錢長期在個人電腦上使用該軟件",
+          "擅自反編譯、修改程式內部結構，或將其打包當作自己的產品出售圖利",
+          "向朋友推薦去官方網站免費下載該軟件"
+        ],
+        ans: 1,
+        exp: "【免費軟件】只免費授權「使用」，開發者仍擁有版權。用戶不得擅自修改二進制程式碼、逆向工程或將其轉售圖利。"
+      },
+      {
+        q: "【免費軟件（Freeware）】與【開放源碼軟件（Open Source）】最大的分別是什麼？",
+        options: [
+          "免費軟件需要付錢，開放源碼軟件不用付錢",
+          "免費軟件「不公開原始碼」且不可修改；開放源碼軟件「公開原始碼」並允許自由修改",
+          "免費軟件只能用 30 天，開放源碼軟件可以用 60 天"
+        ],
+        ans: 1,
+        exp: "兩者雖然通常都不用付費，但【免費軟件】是封閉源碼（Closed Source）的，用戶只能使用而不能檢視或修改原始碼。"
+      },
+      {
+        q: "某獨立遊戲開發者將自己製作的小遊戲放上網供大眾永久免費遊玩，但不公開遊戲源碼。這屬於：",
+        options: [
+          "商用軟件 (Commercial Software)",
+          "共享軟件 (Shareware)",
+          "免費軟件 (Freeware)"
+        ],
+        ans: 2,
+        exp: "永久免費供大眾使用、同時保留版權且不公開原始碼，完全符合【免費軟件】的定義。"
+      },
+      {
+        q: "我們日常在電腦使用的通訊軟件如 WhatsApp 桌面版、Skype 或 Zoom 基本免費版，主要屬於哪一類軟件？",
+        options: [
+          "免費軟件 (Freeware)",
+          "開放源碼軟件 (Open Source Software)",
+          "必先付費的盒裝商用軟件"
+        ],
+        ans: 0,
+        exp: "WhatsApp 桌面版與 Skype 可免費無限期下載及通話，但涉及專有加密與通訊技術，不公開原始碼，屬於【免費軟件】。"
+      },
+      {
+        q: "部分【免費軟件】在安裝時可能會順帶詢問是否安裝贊助商廣告工具列（Adware），用戶在安裝時應注意什麼？",
+        options: [
+          "免費軟件沒有版權，可以隨便修改安裝檔",
+          "從官方網站下載，並細閱安裝畫面選項，取消勾選不需要的附加捆綁程式",
+          "免費軟件一定會在 3 天後自動鎖死電腦"
+        ],
+        ans: 1,
+        exp: "部分【免費軟件】依靠廣告或推薦第三方程式維持營運，用戶應從官方渠道下載並留意安裝步驟的勾選項目。"
+      },
+      {
+        q: "蘋果公司提供的 iTunes 或微軟提供的 Microsoft Edge 瀏覽器，用戶無須額外付費即可永久使用，但不可修改其源碼，它們屬於：",
+        options: [
+          "共享軟件 (Shareware)",
+          "開放源碼軟件 (Open Source)",
+          "免費軟件 (Freeware)"
+        ],
+        ans: 2,
+        exp: "大廠免費提供以完善自身生態圈、無限期免費使用但不開放全部商業底層源碼的軟件，屬於【免費軟件】。"
+      }
+    ],
+    OPENSOURCE: [
+      {
+        q: "你採集到代表【開放源碼軟件】的翡翠綠寶石！請問開放源碼軟件最核心的精神是什麼？",
+        options: [
+          "軟件的「原始碼（Source Code）」完全公開，允許任何人自由檢視、修改、改良及再發佈",
+          "軟件必須先付費購買金鑰才能下載源碼",
+          "軟件只限試用 14 天，且嚴禁任何人檢視程式碼"
+        ],
+        ans: 0,
+        exp: "【開放源碼軟件（Open Source Software）】公開底層原始碼，賦予使用者自由使用、研究運作原理、修改除錯及再發佈的權利。"
+      },
+      {
+        q: "以下哪一組軟件全部屬於著名的【開放源碼軟件】？",
+        options: [
+          "Linux 作業系統、LibreOffice、7-Zip 壓縮軟件、VLC 播放器",
+          "Windows 11、Microsoft Word、WinRAR",
+          "Adobe Premiere Pro、Skype、WhatsApp"
+        ],
+        ans: 0,
+        exp: "Linux、LibreOffice、7-Zip 及 VLC Media Player 均為全球知名的【開放源碼軟件】，任何人都能查閱其原始碼。"
+      },
+      {
+        q: "【開放源碼軟件】對全球軟件開發社群有什麼重要優勢？",
+        options: [
+          "只有單一間公司能修改錯誤，其他人無法幫忙",
+          "全球各地的程式設計師可以共同參與協作、快速修復漏洞（Bug），並衍生出不同改進版本",
+          "可以強制所有下載者每個月繳交高額月費"
+        ],
+        ans: 1,
+        exp: "透過公開原始碼，全球開發者能發揮群體智慧共同審查代碼、快速修補安全漏洞，並定制出適合不同領域的分支版本。"
+      },
+      {
+        q: "以下哪一項是常見的【開放源碼軟件】授權條款（License）名稱？",
+        options: [
+          "GNU GPL（通用公共授權條款）及 MIT License",
+          "30-Day Trial 限時試用條款",
+          "All Rights Reserved 封閉商業機密條款"
+        ],
+        ans: 0,
+        exp: "GNU GPL、MIT License 及 Apache License 都是國際通用的【開放源碼軟件】授權條款，用法律保障代碼的開放與自由傳播。"
+      },
+      {
+        q: "如果一間學校想將某套【開放源碼軟件】的介面翻譯成繁體中文並加入校本功能，是否合法？",
+        options: [
+          "完全合法，因為開放源碼軟件允許用戶自由修改、改良及在遵守開源條款下再發佈",
+          "不合法，任何軟件都絕對不可以修改半個字",
+          "必須先向開發者支付一筆修改罰款才可以改"
+        ],
+        ans: 0,
+        exp: "【開放源碼軟件】的重大優點正是容許用家（如學校或研究機構）根據自身需求自由修改、中文化或增減功能。"
+      },
+      {
+        q: "在智能手機領域，由 Google 主導開發並公開底層源碼，讓不同手機品牌自由定制系統介面的作業系統是：",
+        options: [
+          "Apple iOS（封閉專有系統）",
+          "Android 開放源碼計劃（AOSP）",
+          "Windows 95 盒裝版"
+        ],
+        ans: 1,
+        exp: "Android 底層基於 Linux 並透過 AOSP（Android Open Source Project）開放源碼，因此各大手機廠商能自由修改並搭載於不同裝置。"
+      },
+      {
+        q: "我們在電腦課學習編程常用的 Python 語言、Blender 3D 繪圖軟件及 Audacity 音效編輯軟件，全部屬於：",
+        options: [
+          "開放源碼軟件 (Open Source Software)",
+          "必須先付費購買的商用軟件",
+          "只能試用 15 天的共享軟件"
+        ],
+        ans: 0,
+        exp: "Python、Blender 及 Audacity 都是極受教育界歡迎的【開放源碼軟件】，既免費又公開完整原始碼。"
+      },
+      {
+        q: "為什麼資訊保安專家認為【開放源碼軟件】通常具有很高的安全性與透明度？",
+        options: [
+          "因為全世界專家都能檢視其原始碼，容易發現並修補隱藏漏洞或後門程式",
+          "因為開放源碼軟件不能連接互聯網",
+          "因為開放源碼軟件每星期都會自動刪除硬碟資料"
+        ],
+        ans: 0,
+        exp: "公開透明的原始碼讓全球資安專家都能進行同儕審查（Peer Review），任何惡意後門或程式漏洞都無所遁形並能迅速修補。"
+      }
+    ]
+  };
+
+  // 答對時的讚賞與鼓勵字句
+  const PRAISE_QUOTES = [
+    "🌟 基因文獻鑑定完全正確！你的軟件特許權知識就像侏羅紀琥珀一樣珍貴！",
+    "🦖 太棒了！精準掌握概念，連遠古霸王龍都擋不住你的鑽探步伐！",
+    "🚀 答對了！頭腦非常清晰，越往地心深處寶石價值越高，保持這個勢頭！",
+    "💎 完美解答！你已經將四種軟件的特徵融會貫通，向更深層的秘境邁進吧！",
+    "🏆 專業級表現！考古總部對你的鑑定能力讚不絕口，繼續向下開採！"
+  ];
+
+  // 答錯時的溫暖打氣鼓勵字句
+  const ENCOURAGE_QUOTES = [
+    "💪 沒關係！侏羅紀探險總會遇到小挫折，讀懂上方的正確解析，下一顆寶石你一定能答對！",
+    "🌱 別氣餒！每一次答錯都是加深記憶的好機會，記住這個關鍵特徵，我們繼續往下掘！",
+    "🧭 差一點點而已！把這類軟件的重點記在心裡，重整鑽頭裝備，前面還有更多寶石等著你！",
+    "✨ 失敗乃成功之母！頂尖的古生物學家也是從錯誤中累積經驗的，加油，下一題拿回來！",
+    "🔥 別灰心！鑽頭車已經重新校準完畢，吸收剛才的知識點，勇敢向地心挑戰吧！"
+  ];
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // 頂部 HUD 元素
+  const livesDisplay = document.getElementById("lives-display");
+  const shieldBadge = document.getElementById("shield-badge");
+  const shieldStatus = document.getElementById("shield-status");
+  const boostBadge = document.getElementById("boost-badge");
+  const boostStatus = document.getElementById("boost-status");
+  const depthDisplay = document.getElementById("depth-display");
+  const scoreDisplay = document.getElementById("score-display");
+  const exitBtn = document.getElementById("exit-btn");
+
+  // 首頁與結算元素
+  const menuOverlay = document.getElementById("menu-overlay");
+  const startBtn = document.getElementById("start-btn");
+  const summaryOverlay = document.getElementById("summary-overlay");
+  const sumScore = document.getElementById("sum-score");
+  const sumDepth = document.getElementById("sum-depth");
+  const countCommercial = document.getElementById("count-commercial");
+  const countShareware = document.getElementById("count-shareware");
+  const countFreeware = document.getElementById("count-freeware");
+  const countOpensource = document.getElementById("count-opensource");
+  const sumComment = document.getElementById("sum-comment");
+  const retryBtn = document.getElementById("retry-btn");
+  const backHomeBtn = document.getElementById("back-home-btn");
+
+  // 問答視窗元素
+  const quizOverlay = document.getElementById("quiz-overlay");
+  const quizGemBadge = document.getElementById("quiz-gem-badge");
+  const quizDepthTag = document.getElementById("quiz-depth-tag");
+  const quizQuestion = document.getElementById("quiz-question");
+  const optionsList = document.getElementById("options-list");
+  const quizFeedbackPanel = document.getElementById("quiz-feedback-panel");
+  const fbResultTitle = document.getElementById("fb-result-title");
+  const fbExplanation = document.getElementById("fb-explanation");
+  const fbEncouragement = document.getElementById("fb-encouragement");
+  const continueBtn = document.getElementById("continue-btn");
+
+  // 遊戲狀態與數據
+  const MAX_LIVES = 5;
+  let gameState = "MENU"; // MENU, DRILLING, QUIZ, OVER
+  let lives = MAX_LIVES;
+  let score = 0;
+  let depth = 0;
+  let baseScrollSpeed = 2.3;
+  let scrollSpeed = 2.3;
+
+  // 每種寶石的成功開採數量統計
+  let gemStats = {
+    COMMERCIAL: 0,
+    SHAREWARE: 0,
+    FREEWARE: 0,
+    OPENSOURCE: 0
+  };
+
+  // 加速技能狀態 (單位：frame, 60fps)
+  const BOOST_DURATION_MAX = 150; // 2.5 秒加速
+  const BOOST_COOLDOWN_MAX = 480; // 8 秒冷卻
+  let boostTimer = 0;
+  let boostCooldown = 0;
+
+  // 特效變數
+  let screenShake = 0;
+  let redFlashAlpha = 0;
+
+  // 鑽頭玩家設定
+  const driller = {
+    x: canvas.width / 2,
+    y: 120,
+    vx: 0,
+    maxSpeed: 6.0,
+    angle: 0,
+    hasShield: false, // 保護罩狀態（最多 1 層，不可累積）
+    invincibleTimer: 0
+  };
+
+  const keys = { left: false, right: false };
+  let mouseTargetX = null;
+
+  // 場景陣列
+  let tunnelPath = [];
+  let items = [];
+  let particles = [];
+  let ambientSpores = [];
+  let floatingTexts = [];
+  let bgStrata = [];
+  let gemSpawnCounter = 0;
+  let obstacleSpawnCounter = 0;
+  let powerupSpawnCounter = 0;
+
+  let poolIndices = {};
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function initQuestionPools() {
+    poolIndices = {};
+    Object.keys(QUESTION_POOLS).forEach((key) => {
+      poolIndices[key] = shuffle([0, 1, 2, 3, 4, 5, 6, 7]);
+    });
+  }
+
+  function getNextQuestionForCategory(catKey) {
+    if (!poolIndices[catKey] || poolIndices[catKey].length === 0) {
+      poolIndices[catKey] = shuffle([0, 1, 2, 3, 4, 5, 6, 7]);
+    }
+    const idx = poolIndices[catKey].pop();
+    return QUESTION_POOLS[catKey][idx];
+  }
+
+  // 返回首頁功能
+  function quitToHome() {
+    gameState = "MENU";
+    keys.left = false;
+    keys.right = false;
+    quizOverlay.style.display = "none";
+    summaryOverlay.style.display = "none";
+    menuOverlay.style.display = "flex";
+  }
+
+  // 啟動新遊戲
+  function initGame() {
+    lives = MAX_LIVES;
+    score = 0;
+    depth = 0;
+    baseScrollSpeed = 2.3;
+    scrollSpeed = 2.3;
+    screenShake = 0;
+    redFlashAlpha = 0;
+
+    gemStats = {
+      COMMERCIAL: 0,
+      SHAREWARE: 0,
+      FREEWARE: 0,
+      OPENSOURCE: 0
+    };
+
+    boostTimer = 0;
+    boostCooldown = 0;
+
+    driller.x = canvas.width / 2;
+    driller.vx = 0;
+    driller.angle = 0;
+    driller.hasShield = false;
+    driller.invincibleTimer = 0;
+    mouseTargetX = null;
+
+    tunnelPath = [];
+    for (let y = 0; y <= driller.y; y += 8) {
+      tunnelPath.push({ x: driller.x, y: y, r: 30 });
+    }
+
+    items = [];
+    particles = [];
+    floatingTexts = [];
+    ambientSpores = [];
+    for (let i = 0; i < 32; i++) {
+      ambientSpores.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.5 + 1,
+        vy: Math.random() * 0.6 + 0.2,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    bgStrata = [];
+    for (let i = 0; i < 22; i++) {
+      bgStrata.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        w: Math.random() * 90 + 40,
+        h: Math.random() * 14 + 6
+      });
+    }
+
+    initQuestionPools();
+    gemSpawnCounter = 0;
+    obstacleSpawnCounter = 0;
+    powerupSpawnCounter = 0;
+
+    // 預先生成稀疏的初始物件
+    spawnGemAtY(340);
+    spawnGemAtY(600);
+    spawnObstaclesAtY(250);
+    spawnObstaclesAtY(470);
+
+    updateHUD();
+    menuOverlay.style.display = "none";
+    summaryOverlay.style.display = "none";
+    quizOverlay.style.display = "none";
+    gameState = "DRILLING";
+  }
+
+  // 觸發空白鍵渦輪加速
+  function triggerTurboBoost() {
+    if (gameState !== "DRILLING") return;
+    if (boostTimer <= 0 && boostCooldown <= 0) {
+      boostTimer = BOOST_DURATION_MAX;
+      spawnBurstParticles(driller.x, driller.y - 20, "#00e5ff", 18);
+      addFloatingText("⚡ 渦輪加速啟動！", driller.x, driller.y - 30, "#00e5ff");
+      updateHUD();
+    }
+  }
+
+  // 產生單顆四色寶石（保持稀疏間距）
+  function spawnGemAtY(spawnY) {
+    const catKeys = Object.keys(GEM_CATEGORIES);
+    const chosenKey = catKeys[Math.floor(Math.random() * catKeys.length)];
+    const catInfo = GEM_CATEGORIES[chosenKey];
+
+    const gemX = Math.random() * (canvas.width - 160) + 80;
+    items.push({
+      type: "GEM",
+      catKey: chosenKey,
+      info: catInfo,
+      x: gemX,
+      y: spawnY,
+      radius: 28,
+      pulse: Math.random() * Math.PI * 2
+    });
+  }
+
+  // 產生極稀有的地底道具（保護罩 SHIELD 或 回復藥水 POTION）
+  function spawnRarePowerupAtY(spawnY) {
+    let px = Math.random() * (canvas.width - 160) + 80;
+    for (let t of items) {
+      if (Math.abs(t.y - spawnY) < 95 && Math.abs(t.x - px) < 95) {
+        px = (px + 220) % (canvas.width - 160) + 80;
+      }
+    }
+
+    // 若玩家已滿血且無護盾，優先出護盾；若已有護盾且扣血，優先出藥水；否則各 50%
+    let pType = Math.random() < 0.5 ? "SHIELD" : "POTION";
+    if (driller.hasShield && lives < MAX_LIVES) pType = "POTION";
+    else if (!driller.hasShield && lives === MAX_LIVES) pType = "SHIELD";
+
+    items.push({
+      type: pType,
+      name: pType === "SHIELD" ? "能量保護罩" : "基因回復藥水",
+      x: px,
+      y: spawnY,
+      radius: 25,
+      pulse: Math.random() * Math.PI * 2
+    });
+  }
+
+  // 產生無文字精緻頑石、恐龍化石或移動毒蠍
+  function spawnObstaclesAtY(spawnY) {
+    const currentDepth = Math.floor(depth);
+    let count = 1;
+    if (currentDepth >= 150 && currentDepth < 400) {
+      count = Math.random() < 0.6 ? 2 : 1;
+    } else if (currentDepth >= 400) {
+      count = Math.random() < 0.7 ? 2 : 3;
+    }
+
+    const usedX = [];
+    for (let i = 0; i < count; i++) {
+      let ox = Math.random() * (canvas.width - 140) + 70;
+      for (let t of items) {
+        if (Math.abs(t.y - spawnY) < 90 && Math.abs(t.x - ox) < 95) {
+          ox = (ox + 200) % (canvas.width - 140) + 70;
+        }
+      }
+      for (let ux of usedX) {
+        if (Math.abs(ux - ox) < 110) {
+          ox = (ox + 180) % (canvas.width - 140) + 70;
+        }
+      }
+      usedX.push(ox);
+
+      const oy = spawnY + (Math.random() * 40 - 20);
+
+      if (currentDepth >= 400 && i === 0 && Math.random() < 0.45) {
+        const isScorpion = Math.random() < 0.55;
+        items.push({
+          type: "CRITTER",
+          name: isScorpion ? "遠古巨型毒蠍" : "裝甲穿山甲",
+          icon: isScorpion ? "🦂" : "🦔",
+          x: ox,
+          y: oy,
+          vx: (Math.random() < 0.5 ? 1 : -1) * (2.2 + Math.random() * 0.9),
+          minX: Math.max(60, ox - 140),
+          maxX: Math.min(canvas.width - 60, ox + 140),
+          radius: 25
+        });
+      } else if (currentDepth >= 120 && Math.random() < 0.58) {
+        const styles = ["SKULL", "AMMONITE", "RIBS"];
+        const chosenStyle = styles[Math.floor(Math.random() * styles.length)];
+        items.push({
+          type: "FOSSIL",
+          name: "遠古恐龍骨骼化石",
+          fossilStyle: chosenStyle,
+          x: ox,
+          y: oy,
+          radius: 31,
+          rot: (Math.random() - 0.5) * 0.45
+        });
+      } else {
+        items.push({
+          type: "ROCK",
+          name: "堅硬玄武頑石",
+          x: ox,
+          y: oy,
+          radius: 29,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+
+  // 鍵盤與滑鼠控制
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+    if (e.code === "Space") {
+      if (gameState === "DRILLING") {
+        e.preventDefault();
+        triggerTurboBoost();
+      }
+    }
+    if (e.code === "Escape") {
+      if (gameState === "DRILLING" || gameState === "QUIZ") {
+        quitToHome();
+      }
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    if (gameState !== "DRILLING") return;
+    const rect = canvas.getBoundingClientRect();
+    mouseTargetX = e.clientX - rect.left;
+  });
+  canvas.addEventListener("mouseleave", () => {
+    mouseTargetX = null;
+  });
+  canvas.addEventListener("touchmove", (e) => {
+    if (gameState !== "DRILLING") return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    mouseTargetX = e.touches[0].clientX - rect.left;
+  }, { passive: false });
+
+  boostBadge.addEventListener("click", triggerTurboBoost);
+  exitBtn.addEventListener("click", quitToHome);
+  startBtn.addEventListener("click", initGame);
+  retryBtn.addEventListener("click", initGame);
+  backHomeBtn.addEventListener("click", quitToHome);
+
+  function addFloatingText(text, x, y, color) {
+    floatingTexts.push({
+      text: text,
+      x: x,
+      y: y,
+      color: color,
+      alpha: 1.0
+    });
+  }
+
+  function spawnBurstParticles(x, y, color, count = 16) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 4.5 + 1.2;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 1.2,
+        radius: Math.random() * 4 + 1.5,
+        color: color,
+        alpha: 1.0
+      });
+    }
+  }
+
+  function updateHUD() {
+    livesDisplay.textContent = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, MAX_LIVES - lives));
+    depthDisplay.textContent = `${Math.floor(depth)} m`;
+    scoreDisplay.textContent = score;
+
+    // 保護罩狀態顯示
+    if (driller.hasShield) {
+      shieldBadge.classList.add("active");
+      shieldStatus.textContent = "開啟";
+    } else {
+      shieldBadge.classList.remove("active");
+      shieldStatus.textContent = "無";
+    }
+
+    // 加速技能狀態顯示
+    boostBadge.classList.remove("boosting", "cooldown");
+    if (boostTimer > 0) {
+      boostBadge.classList.add("boosting");
+      const sec = (boostTimer / 60).toFixed(1);
+      boostStatus.textContent = `加速中 ${sec}s`;
+    } else if (boostCooldown > 0) {
+      boostBadge.classList.add("cooldown");
+      const cdSec = Math.ceil(boostCooldown / 60);
+      boostStatus.textContent = `冷卻 ${cdSec}s`;
+    } else {
+      boostStatus.textContent = "加速就緒 [Space]";
+    }
+  }
+
+  // 觸發寶石問題彈出視窗
+  function triggerGemQuiz(gemItem) {
+    gameState = "QUIZ";
+    keys.left = false;
+    keys.right = false;
+
+    const cat = gemItem.info;
+    const qObj = getNextQuestionForCategory(gemItem.catKey);
+
+    quizGemBadge.style.background = `linear-gradient(135deg, ${cat.color}, ${cat.dark})`;
+    quizGemBadge.innerHTML = `${cat.icon} 採集到：${cat.gemName}（${cat.name}）`;
+    quizDepthTag.textContent = `📍 挖掘深度：${Math.floor(depth)} m`;
+    quizQuestion.textContent = qObj.q;
+
+    optionsList.innerHTML = "";
+    quizFeedbackPanel.style.display = "none";
+
+    qObj.options.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.textContent = `${["A", "B", "C"][idx]}. ${optText}`;
+      btn.addEventListener("click", () => handleQuizAnswer(idx, qObj, gemItem.catKey));
+      optionsList.appendChild(btn);
+    });
+
+    quizOverlay.style.display = "flex";
+  }
+
+  function handleQuizAnswer(selectedIdx, qObj, catKey) {
+    const allBtns = optionsList.querySelectorAll(".option-btn");
+    allBtns.forEach((b) => (b.disabled = true));
+
+    const isCorrect = selectedIdx === qObj.ans;
+    allBtns[qObj.ans].classList.add("correct");
+    if (!isCorrect) {
+      allBtns[selectedIdx].classList.add("wrong");
+    }
+
+    const depthBonus = Math.floor(depth / 100) * 20;
+    const earnedPoints = 100 + depthBonus;
+
+    if (isCorrect) {
+      score += earnedPoints;
+      gemStats[catKey] += 1;
+      const praise = PRAISE_QUOTES[Math.floor(Math.random() * PRAISE_QUOTES.length)];
+
+      fbResultTitle.style.color = "#1b5e20";
+      fbResultTitle.innerHTML = `✅ 答對了！獲得 +${earnedPoints} 分（含深度加成）`;
+      fbExplanation.innerHTML = `<strong>💡 概念重點：</strong>${qObj.exp}`;
+      fbEncouragement.innerHTML = praise;
+    } else {
+      lives -= 1;
+      const encourage = ENCOURAGE_QUOTES[Math.floor(Math.random() * ENCOURAGE_QUOTES.length)];
+      const correctOptionLetter = ["A", "B", "C"][qObj.ans];
+
+      fbResultTitle.style.color = "#b71c1c";
+      fbResultTitle.innerHTML = `❌ 答錯了！扣除 1 點鑽頭耐久 (-1 ❤️)`;
+      fbExplanation.innerHTML = `<strong>🎯 正確答案是【${correctOptionLetter}】：</strong>${qObj.options[qObj.ans]}<br><br><strong>📖 詳解：</strong>${qObj.exp}`;
+      fbEncouragement.innerHTML = encourage;
+    }
+
+    updateHUD();
+    quizFeedbackPanel.style.display = "block";
+
+    if (lives <= 0) {
+      continueBtn.textContent = "📊 查看結算報告";
+    } else {
+      continueBtn.textContent = "🚜 繼續深入地心開採";
+    }
+  }
+
+  continueBtn.addEventListener("click", () => {
+    quizOverlay.style.display = "none";
+    if (lives <= 0) {
+      endGame();
+    } else {
+      gameState = "DRILLING";
+    }
+  });
+
+  // 顯示精簡版結算畫面
+  function endGame() {
+    gameState = "OVER";
+    const finalDepth = Math.floor(depth);
+    const totalGems =
+      gemStats.COMMERCIAL + gemStats.SHAREWARE + gemStats.FREEWARE + gemStats.OPENSOURCE;
+
+    sumScore.textContent = score;
+    sumDepth.textContent = finalDepth;
+    countCommercial.textContent = gemStats.COMMERCIAL;
+    countShareware.textContent = gemStats.SHAREWARE;
+    countFreeware.textContent = gemStats.FREEWARE;
+    countOpensource.textContent = gemStats.OPENSOURCE;
+
+    let comment = "";
+    if (score >= 1500 || totalGems >= 12) {
+      comment = "⭐⭐⭐⭐⭐ 【侏羅紀傳奇首席科學家】<br>表現完美！你對四種軟件特許權的特徵瞭如指掌，閃避技術亦是大師級水準！";
+    } else if (score >= 900 || totalGems >= 7) {
+      comment = "⭐⭐⭐⭐ 【琥珀礦坑資深探勘專家】<br>成績相當出色！已扎實掌握各類軟件授權概念，繼續向更深地心挑戰吧！";
+    } else if (score >= 400 || totalGems >= 4) {
+      comment = "⭐⭐⭐ 【精英古生物探險隊員】<br>已掌握基本的軟件分類知識！善用保護罩與空白鍵加速，下次一定能創下更高紀錄！";
+    } else {
+      comment = "⭐⭐ 【實習地質勘探員】<br>別氣餒！多留意四種軟件在「費用、試用期與公開源碼」上的分別，再試一次吧！";
+    }
+
+    sumComment.innerHTML = comment;
+    summaryOverlay.style.display = "flex";
+  }
+
+  // 主更新邏輯
+  function update() {
+    if (gameState !== "DRILLING") return;
+
+    if (screenShake > 0) screenShake *= 0.85;
+    if (screenShake < 0.3) screenShake = 0;
+    if (redFlashAlpha > 0) redFlashAlpha -= 0.04;
+
+    // 1. 處理空白鍵加速與冷卻計時
+    if (boostTimer > 0) {
+      boostTimer--;
+      if (boostTimer === 0) {
+        boostCooldown = BOOST_COOLDOWN_MAX;
+      }
+    } else if (boostCooldown > 0) {
+      boostCooldown--;
+    }
+
+    // 計算目前下掘捲動速度（加速期間提升 1.85 倍）
+    baseScrollSpeed = Math.min(4.6, 2.3 + (depth / 240) * 0.55);
+    scrollSpeed = boostTimer > 0 ? baseScrollSpeed * 1.85 : baseScrollSpeed;
+    depth += scrollSpeed * 0.085;
+    updateHUD();
+
+    // 2. 鑽頭左右控制
+    if (keys.left) {
+      driller.vx = -driller.maxSpeed;
+      mouseTargetX = null;
+    } else if (keys.right) {
+      driller.vx = driller.maxSpeed;
+      mouseTargetX = null;
+    } else if (mouseTargetX !== null) {
+      const diff = mouseTargetX - driller.x;
+      if (Math.abs(diff) > 6) {
+        driller.vx = Math.sign(diff) * Math.min(driller.maxSpeed, Math.abs(diff) * 0.18);
+      } else {
+        driller.vx = 0;
+      }
+    } else {
+      driller.vx *= 0.82;
+    }
+
+    driller.x += driller.vx;
+    driller.x = Math.max(44, Math.min(canvas.width - 44, driller.x));
+    driller.angle = -driller.vx * 0.045;
+
+    if (driller.invincibleTimer > 0) driller.invincibleTimer--;
+
+    // 3. 記錄挖掘隧道與鑽頭火花
+    tunnelPath.push({ x: driller.x, y: driller.y, r: 29 });
+    for (let i = tunnelPath.length - 1; i >= 0; i--) {
+      tunnelPath[i].y -= scrollSpeed;
+      if (tunnelPath[i].y < -50) tunnelPath.splice(i, 1);
+    }
+
+    if (Math.random() < (boostTimer > 0 ? 0.95 : 0.65)) {
+      const isBoostSpark = boostTimer > 0 && Math.random() < 0.55;
+      particles.push({
+        x: driller.x + (Math.random() * 20 - 10),
+        y: driller.y + 32,
+        vx: (Math.random() - 0.5) * 3.5,
+        vy: -scrollSpeed * 0.6 - Math.random() * 2,
+        radius: isBoostSpark ? 2.8 : Math.random() * 3.2 + 1.5,
+        color: isBoostSpark ? "#00e5ff" : Math.random() < 0.3 ? "#ffeb3b" : "#a1887f",
+        alpha: 0.88
+      });
+    }
+
+    // 4. 更新背景岩層與螢光孢子
+    bgStrata.forEach((d) => {
+      d.y -= scrollSpeed;
+      if (d.y < -30) {
+        d.y = canvas.height + 20;
+        d.x = Math.random() * canvas.width;
+      }
+    });
+
+    ambientSpores.forEach((sp) => {
+      sp.y -= scrollSpeed * 0.6 + sp.vy;
+      sp.phase += 0.06;
+      if (sp.y < -10) {
+        sp.y = canvas.height + 10;
+        sp.x = Math.random() * canvas.width;
+      }
+    });
+
+    // 5. 生成寶石（稀疏）、障礙物（隨深度增加）與稀有道具（數量很少）
+    gemSpawnCounter += scrollSpeed;
+    if (gemSpawnCounter >= 265) {
+      gemSpawnCounter = 0;
+      spawnGemAtY(canvas.height + 50);
+    }
+
+    obstacleSpawnCounter += scrollSpeed;
+    const obsInterval = depth >= 400 ? 115 : depth >= 150 ? 135 : 175;
+    if (obstacleSpawnCounter >= obsInterval) {
+      obstacleSpawnCounter = 0;
+      spawnObstaclesAtY(canvas.height + 50);
+    }
+
+    // 稀有道具：每下掘約 520px 距離才有 65% 機率生成 1 個
+    powerupSpawnCounter += scrollSpeed;
+    if (powerupSpawnCounter >= 520) {
+      powerupSpawnCounter = 0;
+      if (Math.random() < 0.65) {
+        spawnRarePowerupAtY(canvas.height + 55);
+      }
+    }
+
+    // 6. 更新地底物件與碰撞判定
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y -= scrollSpeed;
+
+      if (it.type === "GEM" || it.type === "SHIELD" || it.type === "POTION") {
+        it.pulse += 0.08;
+      } else if (it.type === "CRITTER") {
+        it.x += it.vx;
+        if (it.x < it.minX || it.x > it.maxX) it.vx *= -1;
+      }
+
+      const dist = Math.hypot(driller.x - it.x, (driller.y + 10) - it.y);
+      if (dist < it.radius + 19) {
+        if (it.type === "GEM") {
+          spawnBurstParticles(it.x, it.y, it.info.color, 24);
+          addFloatingText(`✨ 採集 ${it.info.gemName}！`, it.x, it.y - 20, it.info.color);
+          const collectedGem = it;
+          items.splice(i, 1);
+          triggerGemQuiz(collectedGem);
+          return;
+        } else if (it.type === "SHIELD") {
+          // 拾取保護罩（不可累積）
+          spawnBurstParticles(it.x, it.y, "#00e5ff", 22);
+          if (!driller.hasShield) {
+            driller.hasShield = true;
+            addFloatingText("🛡️ 獲得能量保護罩！", driller.x, driller.y - 26, "#00e5ff");
+          } else {
+            addFloatingText("🛡️ 保護罩已滿 (不可累積)", driller.x, driller.y - 26, "#80deea");
+          }
+          updateHUD();
+          items.splice(i, 1);
+          continue;
+        } else if (it.type === "POTION") {
+          // 拾取回復藥水（不可超過 5 顆心上限）
+          spawnBurstParticles(it.x, it.y, "#ff4081", 22);
+          if (lives < MAX_LIVES) {
+            lives = Math.min(MAX_LIVES, lives + 1);
+            addFloatingText("🧪 回復 1 點生命！(+1 ❤️)", driller.x, driller.y - 26, "#ff80ab");
+          } else {
+            addFloatingText("❤️ 生命值已達上限！", driller.x, driller.y - 26, "#ffeb3b");
+          }
+          updateHUD();
+          items.splice(i, 1);
+          continue;
+        } else if (driller.invincibleTimer <= 0) {
+          // 撞擊頑石、恐龍化石或移動毒蠍
+          if (driller.hasShield) {
+            // 保護罩抵擋一次攻擊並消失
+            driller.hasShield = false;
+            driller.invincibleTimer = 35;
+            screenShake = 6;
+            updateHUD();
+            spawnBurstParticles(it.x, it.y, "#00e5ff", 28);
+            addFloatingText(`🛡️ 保護罩抵擋了${it.name}！`, driller.x, driller.y - 28, "#00e5ff");
+            items.splice(i, 1);
+            continue;
+          } else {
+            lives -= 1;
+            driller.invincibleTimer = 48;
+            screenShake = 11;
+            redFlashAlpha = 0.38;
+            updateHUD();
+            spawnBurstParticles(it.x, it.y, "#ff5252", 24);
+            addFloatingText(`💥 撞中${it.name}！(-1 ❤️)`, driller.x, driller.y - 28, "#ff5252");
+            items.splice(i, 1);
+
+            if (lives <= 0) {
+              setTimeout(() => endGame(), 450);
+              return;
+            }
+            continue;
+          }
+        }
+      }
+
+      if (it.y < -70) {
+        items.splice(i, 1);
+      }
+    }
+
+    // 7. 粒子與浮動文字更新
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 0.032;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 1.1;
+      ft.alpha -= 0.022;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+  }
+
+  // === 精緻圖案繪製函式庫 (全向量無文字) ===
+
+  // 1. 繪製璀璨八角切面琥珀寶石
+  function drawLuxuryGem(ctx, r, info, pulse) {
+    const glowGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r + 14);
+    glowGrad.addColorStop(0, info.glow);
+    glowGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    const sides = 8;
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = (i * 2 * Math.PI) / sides - Math.PI / 8;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const gemGrad = ctx.createLinearGradient(-r, -r, r, r);
+    gemGrad.addColorStop(0, info.light);
+    gemGrad.addColorStop(0.35, info.color);
+    gemGrad.addColorStop(1, info.dark);
+    ctx.fillStyle = gemGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = (i * 2 * Math.PI) / sides - Math.PI / 8;
+      const x1 = Math.cos(a) * (r * 0.62);
+      const y1 = Math.sin(a) * (r * 0.62);
+      if (i === 0) ctx.moveTo(x1, y1);
+      else ctx.lineTo(x1, y1);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.font = "18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(info.icon, 0, 1);
+
+    const sparkSize = 6 + Math.sin(pulse * 2) * 3;
+    ctx.save();
+    ctx.translate(-r * 0.48, -r * 0.48);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(0, -sparkSize);
+    ctx.lineTo(2, -2);
+    ctx.lineTo(sparkSize, 0);
+    ctx.lineTo(2, 2);
+    ctx.lineTo(0, sparkSize);
+    ctx.lineTo(-2, 2);
+    ctx.lineTo(-sparkSize, 0);
+    ctx.lineTo(-2, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 2. 繪製稀有道具：能量保護罩 (SHIELD) 與 基因回復藥水 (POTION) (無文字精緻圖案)
+  function drawPowerupItem(ctx, r, type, pulse) {
+    const scale = 1 + Math.sin(pulse * 1.5) * 0.07;
+    ctx.scale(scale, scale);
+
+    if (type === "SHIELD") {
+      // 藍色能量光暈
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 12);
+      glow.addColorStop(0, "rgba(0, 229, 255, 0.7)");
+      glow.addColorStop(1, "rgba(0, 229, 255, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 外圈能量環
+      ctx.strokeStyle = "#80deea";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 中央立體皇家盾牌徽章
+      const shieldGrad = ctx.createLinearGradient(-r * 0.6, -r * 0.6, r * 0.6, r * 0.7);
+      shieldGrad.addColorStop(0, "#e0f7fa");
+      shieldGrad.addColorStop(0.4, "#00acc1");
+      shieldGrad.addColorStop(1, "#006064");
+      ctx.fillStyle = shieldGrad;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.68);
+      ctx.lineTo(r * 0.58, -r * 0.42);
+      ctx.quadraticCurveTo(r * 0.58, r * 0.25, 0, r * 0.72);
+      ctx.quadraticCurveTo(-r * 0.58, r * 0.25, -r * 0.58, -r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 盾牌十字高光
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.45);
+      ctx.lineTo(0, r * 0.48);
+      ctx.moveTo(-r * 0.35, -r * 0.1);
+      ctx.lineTo(r * 0.35, -r * 0.1);
+      ctx.stroke();
+    } else {
+      // 🧪 基因回復藥水 (精緻紅寶石玻璃燒瓶)
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 12);
+      glow.addColorStop(0, "rgba(255, 64, 129, 0.65)");
+      glow.addColorStop(1, "rgba(255, 64, 129, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 軟木塞
+      ctx.fillStyle = "#d7ccc8";
+      ctx.strokeStyle = "#5d4037";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-6, -r * 0.82, 12, 8, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 玻璃瓶頸與圓瓶身底色
+      ctx.fillStyle = "rgba(225, 245, 254, 0.85)";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-8, -r * 0.62, 16, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, r * 0.15, r * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 瓶內鮮紅生命藥液
+      const liqGrad = ctx.createLinearGradient(0, -r * 0.2, 0, r * 0.8);
+      liqGrad.addColorStop(0, "#ff4081");
+      liqGrad.addColorStop(1, "#c62828");
+      ctx.fillStyle = liqGrad;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.15, r * 0.56, 0.15, Math.PI - 0.15);
+      ctx.closePath();
+      ctx.fill();
+
+      // 瓶身白色愛心/十字標記
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-2.5, r * 0.05, 5, 13);
+      ctx.fillRect(-6.5, r * 0.05 + 4, 13, 5);
+    }
+  }
+
+  // 3. 繪製精緻無文字「立體多切面玄武頑石」
+  function drawDetailedRock(ctx, r, rot) {
+    ctx.save();
+    ctx.rotate(rot);
+
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath();
+    ctx.arc(3, 5, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    const pts = [
+      [-r * 0.95, -r * 0.2],
+      [-r * 0.55, -r * 0.92],
+      [r * 0.35, -r * 0.98],
+      [r * 0.98, -r * 0.3],
+      [r * 0.82, r * 0.65],
+      [r * 0.1, r * 0.96],
+      [-r * 0.78, r * 0.68]
+    ];
+
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => {
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+
+    const rockGrad = ctx.createLinearGradient(-r, -r, r, r);
+    rockGrad.addColorStop(0, "#90a4ae");
+    rockGrad.addColorStop(0.5, "#546e7a");
+    rockGrad.addColorStop(1, "#263238");
+    ctx.fillStyle = rockGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#1c262b";
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pts[1][0], pts[1][1]);
+    ctx.lineTo(-4, -2);
+    ctx.lineTo(pts[3][0], pts[3][1]);
+    ctx.moveTo(-4, -2);
+    ctx.lineTo(pts[5][0], pts[5][1]);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#1c262b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.4, r * 0.2);
+    ctx.lineTo(0, r * 0.05);
+    ctx.lineTo(r * 0.35, r * 0.35);
+    ctx.stroke();
+
+    ctx.fillStyle = "#cfd8dc";
+    ctx.beginPath();
+    ctx.arc(-r * 0.35, -r * 0.35, 3, 0, Math.PI * 2);
+    ctx.arc(r * 0.4, -r * 0.1, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // 4. 繪製精緻無文字「侏羅紀恐龍骨骼化石」（霸王龍頭骨 / 菊石 / 恐龍肋骨）
+  function drawDetailedFossil(ctx, r, style, rot) {
+    ctx.save();
+    ctx.rotate(rot);
+
+    ctx.fillStyle = "rgba(35, 22, 14, 0.78)";
+    ctx.strokeStyle = "#4e342e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#efe5cf";
+    ctx.strokeStyle = "#4e342e";
+    ctx.lineWidth = 2.2;
+
+    if (style === "SKULL") {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.78, -r * 0.42);
+      ctx.lineTo(r * 0.25, -r * 0.52);
+      ctx.quadraticCurveTo(r * 0.85, -r * 0.4, r * 0.82, 0);
+      ctx.lineTo(r * 0.15, r * 0.08);
+      ctx.lineTo(-r * 0.72, r * 0.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.68, r * 0.14);
+      ctx.lineTo(r * 0.68, r * 0.22);
+      ctx.lineTo(r * 0.52, r * 0.48);
+      ctx.lineTo(-r * 0.62, r * 0.36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#271810";
+      ctx.beginPath();
+      ctx.arc(-r * 0.22, -r * 0.2, r * 0.18, 0, Math.PI * 2);
+      ctx.arc(r * 0.52, -r * 0.18, r * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      for (let tx = -r * 0.1; tx <= r * 0.6; tx += 7) {
+        ctx.beginPath();
+        ctx.moveTo(tx, 0);
+        ctx.lineTo(tx + 3, r * 0.18);
+        ctx.lineTo(tx + 6, 0);
+        ctx.fill();
+      }
+    } else if (style === "AMMONITE") {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#5d4037";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 3.6; a += 0.2) {
+        const sr = (a / (Math.PI * 3.6)) * (r * 0.72);
+        const sx = Math.cos(a) * sr;
+        const sy = Math.sin(a) * sr;
+        if (a === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI * 2) / 10;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * (r * 0.3), Math.sin(ang) * (r * 0.3));
+        ctx.lineTo(Math.cos(ang) * (r * 0.76), Math.sin(ang) * (r * 0.76));
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = "#efe5cf";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.75, 0);
+      ctx.lineTo(r * 0.75, 0);
+      ctx.stroke();
+
+      ctx.lineWidth = 3.5;
+      for (let rx = -r * 0.5; rx <= r * 0.5; rx += r * 0.33) {
+        ctx.beginPath();
+        ctx.arc(rx, 0, r * 0.55, -Math.PI * 0.75, Math.PI * 0.75);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // 5. 繪製侏羅紀探勘鑽頭車 (含保護罩力場與渦輪加速特效)
+  function drawJurassicDriller(ctx) {
+    ctx.save();
+    ctx.translate(driller.x, driller.y);
+    ctx.rotate(driller.angle);
+
+    if (driller.invincibleTimer > 0 && Math.floor(driller.invincibleTimer / 4) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // 雙車頭超廣角探照燈光束
+    const beamGrad = ctx.createRadialGradient(0, 26, 4, 0, 130, 120);
+    beamGrad.addColorStop(0, boostTimer > 0 ? "rgba(0, 229, 255, 0.48)" : "rgba(255, 235, 130, 0.42)");
+    beamGrad.addColorStop(1, "rgba(255, 235, 130, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(-22, 18);
+    ctx.lineTo(-95, 165);
+    ctx.lineTo(95, 165);
+    ctx.lineTo(22, 18);
+    ctx.closePath();
+    ctx.fill();
+
+    // 頂部推進噴氣火焰（渦輪加速時變成超長藍白離子火柱）
+    const isBoost = boostTimer > 0;
+    const flameLen = isBoost ? 28 + Math.random() * 14 : 10 + Math.random() * 8;
+    ctx.fillStyle = isBoost ? "#00e5ff" : "#ff9800";
+    ctx.beginPath();
+    ctx.moveTo(-12, -28);
+    ctx.lineTo(0, -28 - flameLen);
+    ctx.lineTo(12, -28);
+    ctx.fill();
+
+    // 重型防滑履帶
+    ctx.fillStyle = "#1c2833";
+    ctx.strokeStyle = "#566573";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-27, -24, 9, 38, 4);
+    ctx.roundRect(18, -24, 9, 38, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // 侏羅紀公園經典紅黃綠條紋裝甲車身
+    const bodyGrad = ctx.createLinearGradient(-20, -26, 20, 14);
+    bodyGrad.addColorStop(0, "#ffd54f");
+    bodyGrad.addColorStop(0.55, "#f57f17");
+    bodyGrad.addColorStop(1, "#b71c1c");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = "#fff8e1";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-19, -28, 38, 40, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // 圓頂防彈玻璃艙與探險家
+    ctx.fillStyle = "#e1f5fe";
+    ctx.beginPath();
+    ctx.arc(0, -8, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#0288d1";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = "16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🤠", 0, -7);
+
+    // 旋轉鎢鋼螺旋鑽頭錐體
+    const drillGrad = ctx.createLinearGradient(-18, 12, 18, 42);
+    drillGrad.addColorStop(0, "#eceff1");
+    drillGrad.addColorStop(0.5, "#90a4ae");
+    drillGrad.addColorStop(1, "#37474f");
+    ctx.fillStyle = drillGrad;
+    ctx.strokeStyle = "#263238";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-19, 12);
+    ctx.lineTo(19, 12);
+    ctx.lineTo(0, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const offset = ((Date.now() % (isBoost ? 50 : 100)) / (isBoost ? 50 : 100)) * 7;
+    ctx.strokeStyle = isBoost ? "#00e5ff" : "#ffca28";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 16 + offset * 0.4);
+    ctx.lineTo(10, 22 + offset * 0.4);
+    ctx.moveTo(-8, 26 + offset * 0.35);
+    ctx.lineTo(6, 32 + offset * 0.35);
+    ctx.stroke();
+
+    // 🛡️ 若擁有保護罩，繪製環繞車身的半透明六角能量力場
+    if (driller.hasShield) {
+      ctx.save();
+      const shieldPulse = 1 + Math.sin(Date.now() * 0.008) * 0.04;
+      ctx.scale(shieldPulse, shieldPulse);
+      ctx.fillStyle = "rgba(0, 229, 255, 0.18)";
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 4, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 4, 48, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function getSoilGradientByDepth() {
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    if (depth < 150) {
+      grad.addColorStop(0, "#2e3b23");
+      grad.addColorStop(1, "#3e2c1c");
+    } else if (depth < 400) {
+      grad.addColorStop(0, "#4e2a18");
+      grad.addColorStop(1, "#2d160d");
+    } else {
+      grad.addColorStop(0, "#2b1111");
+      grad.addColorStop(1, "#120609");
+    }
+    return grad;
+  }
+
+  // 主繪圖迴圈
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+      const dx = (Math.random() - 0.5) * screenShake;
+      const dy = (Math.random() - 0.5) * screenShake;
+      ctx.translate(dx, dy);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. 地層漸變背景
+    ctx.fillStyle = getSoilGradientByDepth();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 2. 地底沉積岩紋理斑塊
+    ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+    bgStrata.forEach((d) => {
+      ctx.beginPath();
+      ctx.roundRect(d.x, d.y, d.w, d.h, 8);
+      ctx.fill();
+    });
+
+    // 3. 侏羅紀螢光孢子 / 熔岩火星
+    ambientSpores.forEach((sp) => {
+      ctx.save();
+      ctx.globalAlpha = 0.35 + Math.sin(sp.phase) * 0.25;
+      ctx.fillStyle = depth >= 400 ? "#ff7043" : depth >= 150 ? "#ffd54f" : "#a5d6a7";
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 渦輪加速時繪製兩側高速氣流線
+    if (boostTimer > 0 && gameState === "DRILLING") {
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.28)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const lx = ((i * 127 + Date.now() * 0.5) % (canvas.width - 40)) + 20;
+        const ly = (Date.now() * 1.8 + i * 90) % canvas.height;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx, ly - 45);
+        ctx.stroke();
+      }
+    }
+
+    // 4. 挖掘隧道陰影軌跡
+    ctx.fillStyle = "rgba(12, 8, 5, 0.72)";
+    tunnelPath.forEach((pt) => {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 5. 繪製所有地底物件（寶石、稀有道具、無字玄武頑石、無字恐龍化石、移動毒蠍）
+    items.forEach((it) => {
+      ctx.save();
+      ctx.translate(it.x, it.y);
+
+      if (it.type === "GEM") {
+        const scale = 1 + Math.sin(it.pulse) * 0.06;
+        ctx.scale(scale, scale);
+        drawLuxuryGem(ctx, it.radius, it.info, it.pulse);
+      } else if (it.type === "SHIELD" || it.type === "POTION") {
+        drawPowerupItem(ctx, it.radius, it.type, it.pulse);
+      } else if (it.type === "ROCK") {
+        drawDetailedRock(ctx, it.radius, it.rot);
+      } else if (it.type === "FOSSIL") {
+        drawDetailedFossil(ctx, it.radius, it.fossilStyle, it.rot);
+      } else if (it.type === "CRITTER") {
+        ctx.fillStyle = "rgba(183, 28, 28, 0.28)";
+        ctx.strokeStyle = "#ff5252";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, it.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (it.vx > 0) ctx.scale(-1, 1);
+        ctx.font = "28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(it.icon, 0, 0);
+      }
+
+      ctx.restore();
+    });
+
+    // 6. 繪製 NPC 侏羅紀鑽頭車
+    drawJurassicDriller(ctx);
+
+    // 7. 粒子特效
+    particles.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 8. 浮動提示字
+    floatingTexts.forEach((ft) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.font = "bold 19px 'Microsoft JhengHei'";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#000";
+      ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    // 9. 受擊紅色警戒閃光
+    if (redFlashAlpha > 0) {
+      ctx.fillStyle = `rgba(211, 47, 47, ${redFlashAlpha})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    ctx.restore();
+  }
+
+  function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  gameLoop();
+</script>
+</body>
+</html>
