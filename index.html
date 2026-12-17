@@ -2,26 +2,40 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>侏羅紀地心探險：軟件特許使用權鑽探大挑戰</title>
   <style>
     * {
       box-sizing: border-box;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
       font-family: "Microsoft JhengHei", "PingFang HK", "Noto Sans TC", sans-serif;
     }
-    body {
+    html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
       background: radial-gradient(circle at center, #1b2e1e 0%, #090d0a 100%);
+      overflow: hidden;
+      touch-action: none;
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 100vh;
+    }
+
+    /* 外層自適應縮放容器 */
+    #responsive-stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
       overflow: hidden;
     }
 
-    /* 嚴格統一尺寸：900 x 680 (侏羅紀黑金工業邊框) */
+    /* 基準設計尺寸：900 x 680，透過 JS 動態等比例縮放適應任何電腦或平板 */
     #game-wrapper {
       width: 900px;
       height: 680px;
@@ -33,9 +47,11 @@
       flex-direction: column;
       position: relative;
       overflow: hidden;
+      transform-origin: center center;
+      flex-shrink: 0;
     }
 
-    /* 頂部單行極簡儀表板 (固定高度 56px，強制單行不換行) */
+    /* 頂部單行極簡狀態欄 (強制一行不換行) */
     #status-bar {
       height: 56px;
       background: linear-gradient(180deg, #2b1d16 0%, #170f0b 100%);
@@ -43,7 +59,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 0 12px;
+      padding: 0 10px;
       color: #fff8e7;
       font-size: 13px;
       font-weight: 800;
@@ -107,7 +123,7 @@
       align-items: center;
       gap: 6px;
       background: rgba(255, 255, 255, 0.07);
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 18px;
       border: 1px solid rgba(255, 255, 255, 0.15);
       font-size: 12px;
@@ -126,23 +142,23 @@
       border: 1px solid #fff;
     }
 
-    /* 遊戲中途退出鍵 */
-    #exit-btn {
-      background: linear-gradient(180deg, #c62828 0%, #8e0000 100%);
+    /* 頂部功能按鈕 (全螢幕 & 退出) */
+    .top-action-btn {
+      background: linear-gradient(180deg, #455a64 0%, #263238 100%);
       color: #fff;
-      border: 1px solid #ff8a80;
-      padding: 5px 11px;
-      border-radius: 16px;
-      font-size: 12.5px;
+      border: 1px solid #90a4ae;
+      padding: 5px 10px;
+      border-radius: 15px;
+      font-size: 12px;
       font-weight: 900;
       cursor: pointer;
       white-space: nowrap;
-      transition: filter 0.15s, transform 0.1s;
     }
-    #exit-btn:hover {
-      filter: brightness(1.15);
+    #exit-btn {
+      background: linear-gradient(180deg, #c62828 0%, #8e0000 100%);
+      border-color: #ff8a80;
     }
-    #exit-btn:active {
+    .top-action-btn:active {
       transform: translateY(1px);
     }
 
@@ -158,6 +174,48 @@
       display: block;
       width: 888px;
       height: 612px;
+    }
+
+    /* ⚡ 右下角「空白鍵加速」提示與觸控按鈕（已移除左下角左右方向鍵） */
+    #touch-controls {
+      position: absolute;
+      bottom: 18px;
+      right: 24px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .touch-boost-btn {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.45) 0%, rgba(2, 119, 189, 0.72) 100%);
+      border: 3px solid #80d8ff;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      line-height: 1.25;
+      padding: 6px;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.5);
+      transition: transform 0.1s, background 0.2s;
+    }
+    .touch-boost-btn.cooldown {
+      background: rgba(60, 60, 60, 0.6);
+      border-color: #9e9e9e;
+      color: #bdbdbd;
+      box-shadow: none;
+    }
+    .touch-boost-btn:active {
+      transform: scale(0.92);
     }
 
     /* 侏羅紀公園風格首頁與結算覆蓋層 */
@@ -517,175 +575,221 @@
 </head>
 <body>
 
-<div id="game-wrapper">
-  <!-- 頂部單行極簡狀態欄 (強制一行不換行) -->
-  <div id="status-bar">
-    <div class="hud-section">
-      <div class="hud-pill">❤️ <b id="lives-display">❤️❤️❤️❤️❤️</b></div>
-      <div class="hud-pill" id="shield-badge">🛡️ <span id="shield-status">無</span></div>
-      <div class="hud-pill" id="boost-badge" title="按空白鍵加速">⚡ <span id="boost-status">加速就緒 [Space]</span></div>
-      <div class="hud-pill">📏 <b id="depth-display">0 m</b></div>
-      <div class="hud-pill">🏆 <b id="score-display">0</b></div>
-    </div>
-    <div class="hud-section">
-      <div class="mini-legend">
-        <span class="mini-gem"><i class="dot-diamond" style="background:#ffca28;"></i>商用</span>
-        <span class="mini-gem"><i class="dot-diamond" style="background:#ab47bc;"></i>共享</span>
-        <span class="mini-gem"><i class="dot-diamond" style="background:#29b6f6;"></i>免費</span>
-        <span class="mini-gem"><i class="dot-diamond" style="background:#2ecc71;"></i>開源</span>
+<div id="responsive-stage">
+  <div id="game-wrapper">
+    <!-- 頂部單行極簡狀態欄 (強制一行不換行) -->
+    <div id="status-bar">
+      <div class="hud-section">
+        <div class="hud-pill">❤️ <b id="lives-display">❤️❤️❤️❤️❤️</b></div>
+        <div class="hud-pill" id="shield-badge">🛡️ <span id="shield-status">無</span></div>
+        <div class="hud-pill" id="boost-badge" title="按空白鍵或點擊加速">⚡ <span id="boost-status">空白鍵加速</span></div>
+        <div class="hud-pill">📏 <b id="depth-display">0 m</b></div>
+        <div class="hud-pill">🏆 <b id="score-display">0</b></div>
       </div>
-      <button id="exit-btn" title="返回首頁 (Esc)">🚪 退出</button>
-    </div>
-  </div>
-
-  <!-- 遊戲畫布區 (888 x 612) -->
-  <div id="canvas-container">
-    <canvas id="gameCanvas" width="888" height="612"></canvas>
-  </div>
-
-  <!-- 💎 寶石鑑定問答視窗 -->
-  <div id="quiz-overlay">
-    <div class="quiz-box">
-      <div class="quiz-header">
-        <div id="quiz-gem-badge" class="quiz-gem-badge">
-          👑 採集到：琥珀黃寶石（商用軟件）
+      <div class="hud-section">
+        <div class="mini-legend">
+          <span class="mini-gem"><i class="dot-diamond" style="background:#ffca28;"></i>商用</span>
+          <span class="mini-gem"><i class="dot-diamond" style="background:#ab47bc;"></i>共享</span>
+          <span class="mini-gem"><i class="dot-diamond" style="background:#29b6f6;"></i>免費</span>
+          <span class="mini-gem"><i class="dot-diamond" style="background:#2ecc71;"></i>開源</span>
         </div>
-        <div id="quiz-depth-tag" class="quiz-depth-tag">📍 挖掘深度：120 m</div>
-      </div>
-
-      <div id="quiz-question" class="quiz-question">
-        題目載入中...
-      </div>
-
-      <div id="options-list" class="options-list"></div>
-
-      <div id="quiz-feedback-panel">
-        <div id="fb-result-title" class="fb-result-title"></div>
-        <div id="fb-explanation" class="fb-explanation"></div>
-        <div id="fb-encouragement" class="fb-encouragement"></div>
-        <button id="continue-btn" class="continue-btn">🚜 繼續深入地心開採</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 🏠 首頁大廳畫面 (包含完整玩法介紹) -->
-  <div id="menu-overlay" class="overlay">
-    <div class="jp-banner">
-      <h1>🦖 侏羅紀地心探險：軟件特許權大開採</h1>
-    </div>
-    <p class="subtitle">
-      歡迎來到侏羅紀琥珀礦區！駕駛重型探勘鑽頭車深入遠古地層，收集代表四種軟件特許權的<strong>璀璨寶石</strong>並完成基因文獻鑑定！
-    </p>
-
-    <!-- 遊戲玩法介紹 (僅在首頁展示) -->
-    <div class="how-to-play-box">
-      <div class="how-step">
-        <span class="how-icon">🕹️</span>
-        <div><strong>左右操控鑽頭</strong><br>按【◀/▶】、【A/D】或【滑鼠移動】</div>
-      </div>
-      <div class="how-step">
-        <span class="how-icon">⚡</span>
-        <div><strong>空白鍵渦輪加速</strong><br>按【Space】衝刺一段時間(需冷卻)</div>
-      </div>
-      <div class="how-step">
-        <span class="how-icon">🛡️</span>
-        <div><strong>稀有地底道具</strong><br>保護罩擋1次攻擊；紅藥水回1顆心</div>
-      </div>
-      <div class="how-step">
-        <span class="how-icon">🦖</span>
-        <div><strong>閃避化石與毒蠍</strong><br>越深越多恐龍頭骨化石與毒蠍阻礙！</div>
+        <button id="fullscreen-btn" class="top-action-btn" title="切換全螢幕">⛶ 全螢幕</button>
+        <button id="exit-btn" class="top-action-btn" title="返回首頁 (Esc)">🚪 退出</button>
       </div>
     </div>
 
-    <div class="legend-grid">
-      <div class="legend-card" style="border-left-color: #ffca28;">
-        <strong>🟡 琥珀黃寶石：商用軟件 (Commercial)</strong><br>
-        須先付費購買許可證才可使用，以營利為目的，不公開原始碼（如 MS Office、Windows、Photoshop）。
-      </div>
-      <div class="legend-card" style="border-left-color: #ab47bc;">
-        <strong>🟣 紫晶寶石：共享軟件 (Shareware)</strong><br>
-        「先試後買」模式，提供免費試用期或功能限制，期滿須付費解鎖（如 WinRAR、防毒試用版）。
-      </div>
-      <div class="legend-card" style="border-left-color: #29b6f6;">
-        <strong>🔵 深海藍寶石：免費軟件 (Freeware)</strong><br>
-        完全免費無限期使用，但開發者保留版權，不公開原始碼（如 Chrome、Acrobat Reader、Skype）。
-      </div>
-      <div class="legend-card" style="border-left-color: #2ecc71;">
-        <strong>🟢 翡翠綠寶石：開放源碼軟件 (Open Source)</strong><br>
-        公開原始碼（Source Code），允許任何人自由檢視、修改及再發佈（如 Linux、7-Zip、Python、VLC）。
-      </div>
-    </div>
+    <!-- 遊戲畫布區 (888 x 612) -->
+    <div id="canvas-container">
+      <canvas id="gameCanvas" width="888" height="612"></canvas>
 
-    <div class="depth-guide">
-      <div class="depth-step">
-        <strong>🌿 0m - 150m 侏羅紀叢林泥層</strong>
-        地質鬆軟，偶有玄武頑石，適合熟悉鑽頭操控與寶石鑑定。
-      </div>
-      <div class="depth-step">
-        <strong>🦖 150m - 400m 恐龍骨骼化石層</strong>
-        大量出現「霸王龍頭骨、菊石與肋骨化石」阻擋，鑽頭速度提升！
-      </div>
-      <div class="depth-step">
-        <strong>🌋 400m+ 地心熔岩與毒蠍深淵</strong>
-        高溫熔岩地層！除了密集恐龍化石，更有移動遠古毒蠍橫行！
-      </div>
-    </div>
-
-    <button id="start-btn" class="start-btn">⛏️ 啟動侏羅紀鑽頭車！出發</button>
-  </div>
-
-  <!-- 🏆 精簡版結算畫面 (初始隱藏) -->
-  <div id="summary-overlay" class="overlay" style="display: none;">
-    <div class="jp-banner">
-      <h1>🏁 侏羅紀地心探險結算報告</h1>
-    </div>
-
-    <div class="summary-card">
-      <div class="summary-score-row">
-        <div>總積分：<span id="sum-score" class="big-score">0</span> 分</div>
-        <div class="big-depth">📏 下掘深度：<span id="sum-depth">0</span> m</div>
-      </div>
-
-      <div style="font-size: 14px; color: #ffe0b2; margin-bottom: 10px; font-weight: bold;">
-        💎 各類軟件特許權寶石開採數量：
-      </div>
-
-      <div class="gem-counts-grid">
-        <div class="gem-count-item" style="border-top-color: #ffca28;">
-          <span style="font-size: 20px;">👑</span>
-          <span class="g-name">商用軟件</span>
-          <span id="count-commercial" class="g-num" style="color: #ffca28;">0</span>
+      <!-- ⚡ 右下角「空白鍵加速」提示與點擊按鈕（已移除左右按鍵圖標） -->
+      <div id="touch-controls">
+        <div id="btn-touch-boost" class="touch-boost-btn" title="按空白鍵或點擊啟動加速">
+          <span style="font-size:22px;">⚡</span>
+          <span id="touch-boost-label">空白鍵加速</span>
         </div>
-        <div class="gem-count-item" style="border-top-color: #ab47bc;">
-          <span style="font-size: 20px;">⏳</span>
-          <span class="g-name">共享軟件</span>
-          <span id="count-shareware" class="g-num" style="color: #ce93d8;">0</span>
+      </div>
+    </div>
+
+    <!-- 💎 寶石鑑定問答視窗 -->
+    <div id="quiz-overlay">
+      <div class="quiz-box">
+        <div class="quiz-header">
+          <div id="quiz-gem-badge" class="quiz-gem-badge">
+            👑 採集到：琥珀黃寶石（商用軟件）
+          </div>
+          <div id="quiz-depth-tag" class="quiz-depth-tag">📍 挖掘深度：120 m</div>
         </div>
-        <div class="gem-count-item" style="border-top-color: #29b6f6;">
-          <span style="font-size: 20px;">🎁</span>
-          <span class="g-name">免費軟件</span>
-          <span id="count-freeware" class="g-num" style="color: #81d4fa;">0</span>
+
+        <div id="quiz-question" class="quiz-question">
+          題目載入中...
         </div>
-        <div class="gem-count-item" style="border-top-color: #2ecc71;">
-          <span style="font-size: 20px;">🔓</span>
-          <span class="g-name">開放源碼</span>
-          <span id="count-opensource" class="g-num" style="color: #a5d6a7;">0</span>
+
+        <div id="options-list" class="options-list"></div>
+
+        <div id="quiz-feedback-panel">
+          <div id="fb-result-title" class="fb-result-title"></div>
+          <div id="fb-explanation" class="fb-explanation"></div>
+          <div id="fb-encouragement" class="fb-encouragement"></div>
+          <button id="continue-btn" class="continue-btn">🚜 繼續深入地心開採</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🏠 首頁大廳畫面 (包含完整玩法介紹) -->
+    <div id="menu-overlay" class="overlay">
+      <div class="jp-banner">
+        <h1>🦖 侏羅紀地心探險：軟件特許權大開採</h1>
+      </div>
+      <p class="subtitle">
+        歡迎來到侏羅紀琥珀礦區！駕駛重型探勘鑽頭車深入遠古地層，收集代表四種軟件特許權的<strong>璀璨寶石</strong>並完成基因文獻鑑定！
+      </p>
+
+      <!-- 遊戲玩法介紹 (僅在首頁展示) -->
+      <div class="how-to-play-box">
+        <div class="how-step">
+          <span class="how-icon">🕹️</span>
+          <div><strong>左右操控鑽頭</strong><br>用【滑鼠/手指滑動】或【◀/▶鍵】</div>
+        </div>
+        <div class="how-step">
+          <span class="how-icon">⚡</span>
+          <div><strong>空白鍵加速</strong><br>按【空白鍵】或右下角按鈕衝刺</div>
+        </div>
+        <div class="how-step">
+          <span class="how-icon">🛡️</span>
+          <div><strong>稀有地底道具</strong><br>保護罩擋1次攻擊；紅藥水回1顆心</div>
+        </div>
+        <div class="how-step">
+          <span class="how-icon">🦖</span>
+          <div><strong>閃避化石與毒蠍</strong><br>越深越多恐龍頭骨化石與毒蠍阻礙！</div>
         </div>
       </div>
 
-      <div id="sum-comment" class="summary-comment-box">
-        ⭐⭐⭐⭐⭐ 評語載入中...
+      <div class="legend-grid">
+        <div class="legend-card" style="border-left-color: #ffca28;">
+          <strong>🟡 琥珀黃寶石：商用軟件 (Commercial)</strong><br>
+          須先付費購買許可證才可使用，以營利為目的，不公開原始碼（如 MS Office、Windows、Photoshop）。
+        </div>
+        <div class="legend-card" style="border-left-color: #ab47bc;">
+          <strong>🟣 紫晶寶石：共享軟件 (Shareware)</strong><br>
+          「先試後買」模式，提供免費試用期或功能限制，期滿須付費解鎖（如 WinRAR、防毒試用版）。
+        </div>
+        <div class="legend-card" style="border-left-color: #29b6f6;">
+          <strong>🔵 深海藍寶石：免費軟件 (Freeware)</strong><br>
+          完全免費無限期使用，但開發者保留版權，不公開原始碼（如 Chrome、Acrobat Reader、Skype）。
+        </div>
+        <div class="legend-card" style="border-left-color: #2ecc71;">
+          <strong>🟢 翡翠綠寶石：開放源碼軟件 (Open Source)</strong><br>
+          公開原始碼（Source Code），允許任何人自由檢視、修改及再發佈（如 Linux、7-Zip、Python、VLC）。
+        </div>
       </div>
+
+      <div class="depth-guide">
+        <div class="depth-step">
+          <strong>🌿 0m - 150m 侏羅紀叢林泥層</strong>
+          地質鬆軟，偶有玄武頑石，適合熟悉鑽頭操控與寶石鑑定。
+        </div>
+        <div class="depth-step">
+          <strong>🦖 150m - 400m 恐龍骨骼化石層</strong>
+          大量出現「霸王龍頭骨、菊石與肋骨化石」阻擋，鑽頭速度提升！
+        </div>
+        <div class="depth-step">
+          <strong>🌋 400m+ 地心熔岩與毒蠍深淵</strong>
+          高溫熔岩地層！除了密集恐龍化石，更有移動遠古毒蠍橫行！
+        </div>
+      </div>
+
+      <button id="start-btn" class="start-btn">⛏️ 啟動侏羅紀鑽頭車！出發</button>
     </div>
 
-    <div class="summary-btn-group">
-      <button id="retry-btn" class="start-btn">🔄 再次展開鑽探</button>
-      <button id="back-home-btn" class="secondary-btn">🏠 返回首頁</button>
+    <!-- 🏆 精簡版結算畫面 (初始隱藏) -->
+    <div id="summary-overlay" class="overlay" style="display: none;">
+      <div class="jp-banner">
+        <h1>🏁 侏羅紀地心探險結算報告</h1>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-score-row">
+          <div>總積分：<span id="sum-score" class="big-score">0</span> 分</div>
+          <div class="big-depth">📏 下掘深度：<span id="sum-depth">0</span> m</div>
+        </div>
+
+        <div style="font-size: 14px; color: #ffe0b2; margin-bottom: 10px; font-weight: bold;">
+          💎 各類軟件特許權寶石開採數量：
+        </div>
+
+        <div class="gem-counts-grid">
+          <div class="gem-count-item" style="border-top-color: #ffca28;">
+            <span style="font-size: 20px;">👑</span>
+            <span class="g-name">商用軟件</span>
+            <span id="count-commercial" class="g-num" style="color: #ffca28;">0</span>
+          </div>
+          <div class="gem-count-item" style="border-top-color: #ab47bc;">
+            <span style="font-size: 20px;">⏳</span>
+            <span class="g-name">共享軟件</span>
+            <span id="count-shareware" class="g-num" style="color: #ce93d8;">0</span>
+          </div>
+          <div class="gem-count-item" style="border-top-color: #29b6f6;">
+            <span style="font-size: 20px;">🎁</span>
+            <span class="g-name">免費軟件</span>
+            <span id="count-freeware" class="g-num" style="color: #81d4fa;">0</span>
+          </div>
+          <div class="gem-count-item" style="border-top-color: #2ecc71;">
+            <span style="font-size: 20px;">🔓</span>
+            <span class="g-name">開放源碼</span>
+            <span id="count-opensource" class="g-num" style="color: #a5d6a7;">0</span>
+          </div>
+        </div>
+
+        <div id="sum-comment" class="summary-comment-box">
+          ⭐⭐⭐⭐⭐ 評語載入中...
+        </div>
+      </div>
+
+      <div class="summary-btn-group">
+        <button id="retry-btn" class="start-btn">🔄 再次展開鑽探</button>
+        <button id="back-home-btn" class="secondary-btn">🏠 返回首頁</button>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
+  // === 📐 跨裝置等比例自適應縮放引擎 ===
+  const gameWrapper = document.getElementById("game-wrapper");
+  const fullscreenBtn = document.getElementById("fullscreen-btn");
+  let currentScale = 1;
+
+  function resizeGameToFitScreen() {
+    const baseWidth = 900;
+    const baseHeight = 680;
+    const padding = 12;
+    const availW = window.innerWidth - padding;
+    const availH = window.innerHeight - padding;
+
+    currentScale = Math.min(availW / baseWidth, availH / baseHeight);
+    currentScale = Math.max(0.35, Math.min(1.25, currentScale));
+    gameWrapper.style.transform = `scale(${currentScale})`;
+  }
+
+  window.addEventListener("resize", resizeGameToFitScreen);
+  window.addEventListener("orientationchange", () => {
+    setTimeout(resizeGameToFitScreen, 150);
+  });
+  resizeGameToFitScreen();
+
+  // 全螢幕切換功能
+  fullscreenBtn.addEventListener("click", () => {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (docEl.requestFullscreen) docEl.requestFullscreen();
+      else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  });
+
   // === 四大軟件寶石設定 ===
   const GEM_CATEGORIES = {
     COMMERCIAL: {
@@ -730,339 +834,338 @@
     }
   };
 
-  // === 題庫：共 32 道題目（每個範疇 8 題） ===
+  // === 32 道字數對齊、結構完全對稱的精品題庫 ===
   const QUESTION_POOLS = {
     COMMERCIAL: [
       {
-        q: "你採集到代表【商用軟件】的琥珀黃寶石！請問以下哪項是商用軟件的核心特徵？",
+        q: "你採集到【商用軟件】黃寶石！請問以下哪項是商用軟件的法律與版權特徵？",
         options: [
-          "用戶必須先付費購買軟件許可證才可合法安裝使用，且不公開原始碼",
-          "用戶可免費試用 30 天，期滿後才決定是否付款",
-          "完全免費下載，且允許任何人修改程式內部源碼"
+          "用戶必須購買使用授權，且不得檢視與修改原始程式碼",
+          "用戶可以免費下載安裝，且能夠自由檢視和修改程式碼",
+          "用戶只需試用期滿付費，且享有轉售該軟件版權的權利"
         ],
         ans: 0,
-        exp: "【商用軟件】由企業以營利為目的開發，用戶必須先付費購買授權（License）才可合法使用，且原始碼屬於商業機密不會公開。"
+        exp: "【商用軟件】必須付費購買授權（License）才能使用，版權歸開發商所有，且原始碼屬於商業機密，絕對不會對大眾公開。"
       },
       {
-        q: "關於【商用軟件】的日常例子，以下哪一組軟件全部屬於商用軟件？",
+        q: "關於【商用軟件】的日常例子，以下哪一組軟件全部符合其特許權定義？",
         options: [
-          "Linux Ubuntu 作業系統 及 7-Zip 壓縮軟件",
-          "Microsoft Office 盒裝版 及 Windows 11 專業版",
-          "Google Chrome 瀏覽器 及 WhatsApp 桌面版"
+          "完全免費下載的 Chrome 瀏覽器以及開源的 7-Zip",
+          "必須付費購買的 Windows 作業系統以及 MS Office",
+          "提供短期試用的 WinRAR 以及免費的 Skype 通訊"
         ],
         ans: 1,
-        exp: "Microsoft Office 盒裝版及 Windows 11 專業版均須付費購買授權或產品金鑰（Product Key）才可合法啟用，屬於典型的【商用軟件】。"
+        exp: "Windows 作業系統及 Microsoft Office 均需付費購買許可證（或按月/年訂閱）才可合法使用，屬於典型的【商用軟件】。"
       },
       {
         q: "購買【商用軟件】時，包裝或電郵通常會附帶什麼來驗證用戶的合法授權？",
         options: [
-          "軟件的完整底層原始碼（Source Code）檔案",
-          "一組唯一的「產品金鑰（Product Key / 序號）」或已授權帳戶",
-          "允許自由轉售給他人的公開版權轉讓書"
-        ],
-        ans: 1,
-        exp: "【商用軟件】通常需要輸入「產品金鑰（Product Key）」或登入已付費的授權帳號來啟動（Activate）全部功能。"
-      },
-      {
-        q: "對於已付費購買的【商用軟件】（單機一機一授權版），用戶可以進行以下哪種行為？",
-        options: [
-          "按許可證規定在指定數量的電腦上安裝及使用",
-          "將軟件安裝檔連同金鑰放上論壇供網民免費下載",
-          "反編譯並修改軟件原始碼，換上自己的名字出售"
+          "一組用作防盜激活的「產品金鑰」或付費帳戶",
+          "一套完整的軟件「原始碼」檔案以便用戶修改",
+          "一份允許用戶自由複製該軟件並轉售的授權書"
         ],
         ans: 0,
-        exp: "購買【商用軟件】只是購買其「使用許可權」，用戶須遵守最終用戶許可協議（EULA）在指定裝置使用，嚴禁未經授權複製、散播或修改。"
+        exp: "【商用軟件】需要唯一的「產品金鑰（Product Key）」或經付費驗證的帳號進行激活（Activation）才能正常啟用。"
       },
       {
-        q: "為什麼【商用軟件】的開發商通常「不會」公開軟件的原始碼？",
+        q: "對於已付費購買單機許可證的【商用軟件】，用戶可以合法進行哪種行為？",
         options: [
-          "因為原始碼檔案太大，互聯網無法傳送",
-          "為了保護企業的商業機密、核心技術及保障營利收入",
-          "因為商用軟件沒有使用任何程式語言編寫"
-        ],
-        ans: 1,
-        exp: "【商用軟件】仰賴銷售授權獲利，不公開原始碼可防止競爭對手抄襲核心演算法，並避免軟件被輕易破解。"
-      },
-      {
-        q: "近年許多【商用軟件】（例如 Adobe Creative Cloud 或 Microsoft 365）改用什麼收費模式？",
-        options: [
-          "按月或按年付費的「訂閱制（Subscription）」雲端授權模式",
-          "完全免費並開放全球網民自由修改源碼",
-          "由政府全額資助所有私人企業免費使用"
+          "在最終用戶合約規定限額之內的電腦數量上安裝使用",
+          "將安裝檔連同產品激活密鑰一併放上網供他人免費下載",
+          "自行解密修改核心程式碼並更換品牌名稱後在市場出售"
         ],
         ans: 0,
-        exp: "現代【商用軟件】除了傳統一次買斷盒裝版外，廣泛採用按月或按年付費的「訂閱制（SaaS）」，期間可持續獲得更新與雲端服務。"
+        exp: "用戶只購買了該軟件的「使用許可權」，必須遵守授權協議規定在限定數量裝置安裝，不得複製、散播或修改其代碼。"
       },
       {
-        q: "如果一間中學需要為電腦室 40 部電腦安裝【商用軟件】，最合適且合法的做法是什麼？",
+        q: "為什麼【商用軟件】的研發企業通常對公眾採取「不公開原始碼」的策略？",
         options: [
-          "只購買 1 套單機版，然後複製安裝到全部 40 部電腦",
-          "向軟件商購買「多用戶許可證（Multi-user / Site License）」或教育批量授權",
-          "在網上搜尋破解版（Crack）安裝以節省學校經費"
+          "為了保護核心技術、防止同行抄襲並保障企業經營利潤",
+          "因為源代碼文件體積過於龐大而無法透過網絡進行傳輸",
+          "由於該類商業程式在編寫時並沒有使用任何原始程式碼"
         ],
-        ans: 1,
-        exp: "學校或機構在多部電腦部署【商用軟件】時，應購買「多用戶許可證」或「場地許可證（Site License）」，既合法亦通常享有教育優惠。"
+        ans: 0,
+        exp: "不公開原始碼能保護企業的研發成果、專利產權及維持商業競爭優勢，防止核心邏輯被輕易抄襲或破解。"
       },
       {
-        q: "商業遊戲大作（例如 Nintendo Switch 的付費盒裝遊戲或 Steam 上的付費買斷制遊戲）屬於哪一類軟件？",
+        q: "近年許多【商用軟件】（如 Photoshop 或 MS 365）廣泛改用哪種付費機制？",
         options: [
-          "開放源碼軟件 (Open Source Software)",
+          "按月或按年定期付費的「訂閱制」雲端授權模式",
+          "完全免費並向全球用戶開放所有程式源碼的模式",
+          "由世界各國政府全額補貼供所有企業免費用的模式"
+        ],
+        ans: 0,
+        exp: "現代商用軟件廣泛採用軟體即服務（SaaS）的「訂閱制」，用戶定期付費以獲得最新功能更新及雲端儲存空間。"
+      },
+      {
+        q: "如果一間學校需要為電腦室 40 部電腦部署【商用軟件】，哪項是最合法的做法？",
+        options: [
+          "向軟件商購買「多用戶許可證」或學校批量教育授權",
+          "僅購買 1 套單機版軟件，並直接安裝至全部電腦中",
+          "直接從非官方網站下載已破解的非法版本以節省開支"
+        ],
+        ans: 0,
+        exp: "批量部署時，應購買「批量授權（Volume License）」或「場地許可證（Site License）」，以符合法規並通常享有學校折扣。"
+      },
+      {
+        q: "在 Steam 或手機應用商店購買的單機付費「買斷制」商業遊戲屬於哪類軟件？",
+        options: [
+          "商用軟件 (Commercial Software)",
           "免費軟件 (Freeware)",
-          "商用軟件 (Commercial Software)"
+          "共享軟件 (Shareware)"
         ],
-        ans: 2,
-        exp: "必須先付費購買才可遊玩、受版權保護且不公開遊戲底層源碼的買斷制商業遊戲，完全屬於【商用軟件】。"
+        ans: 0,
+        exp: "付費買斷、受著作權保護且不公開遊戲引擎與代碼的付費商業遊戲，在授權性質上完全屬於【商用軟件】。"
       }
     ],
     SHAREWARE: [
       {
-        q: "你採集到代表【共享軟件】的紫晶寶石！請問共享軟件採用哪一種推廣模式？",
+        q: "你採集到【共享軟件】紫晶寶石！請問以下哪項是共享軟件特有的發佈策略？",
         options: [
-          "「先試後買」模式，提供免費試用期，期滿後須付費才可繼續使用",
-          "永久免費使用所有功能，且公開所有原始碼",
-          "必須先支付全額費用才可下載安裝程式"
+          "採用「先試用、後購買」的模式，提供有限試用期限",
+          "採用「完全免費、公開源碼」的模式，允許任何人修改",
+          "採用「必先付費、不設試用」的模式，強制定向購買啟用"
         ],
         ans: 0,
-        exp: "【共享軟件（Shareware）】主打「先試後買（Try before you buy）」，讓用戶免費試用一段時間（如 30 天），滿意後再付費購買完整版。"
+        exp: "【共享軟件（Shareware）】最大的特色是提供免費試用期，期滿後用戶若想繼續使用，必須付費購買授權許可證。"
       },
       {
-        q: "以下哪一個是【共享軟件】最經典的日常例子？",
+        q: "以下哪一個日常軟件是課堂或生活中最著名的【共享軟件】例子？",
         options: [
-          "WinRAR 壓縮軟件（提供免費試用期，期滿後會彈出提醒購買視窗）",
-          "Python 程式語言及 LibreOffice 文書軟件",
-          "Windows 11 盒裝零售版作業系統"
+          "提供評估試用期、過期後彈出提醒購買視窗的 WinRAR",
+          "完全免費無限期使用、但不對公眾公開源碼的 Chrome",
+          "開放所有底層程式碼供全球程式員協作開發的 Linux"
         ],
         ans: 0,
-        exp: "WinRAR 是非常著名的【共享軟件】，允許用戶免費試用，試用期過後每次開啟都會彈出購買授權的提醒視窗（Nag Screen）。"
+        exp: "WinRAR 允許無限期試用，但過期後會不斷彈出購買通知，這是非常典型的【共享軟件】運作模式。"
       },
       {
-        q: "除了限制「試用日數（如 30 天）」外，【共享軟件】還常採用什麼方式來吸引付費？",
+        q: "除了限制「試用天數」外，【共享軟件】還常使用哪種方式來吸引用戶付費？",
         options: [
-          "免費試用版只開放基本功能（或輸出加上浮水印），付費才解鎖專業功能",
-          "公開全部原始碼讓用戶自己編譯",
-          "禁止用戶在電腦上安裝任何其他軟件"
+          "在試用版中鎖定進階核心功能，或在輸出的檔案上強制加上浮水印",
+          "直接向試用用戶的電子郵件發送該軟件的底層程式碼以展示誠意",
+          "在試用期過後強制刪除用戶硬碟內其他無關的商業文書檔案"
         ],
         ans: 0,
-        exp: "許多【共享軟件】（如剪片或修圖軟件）在試用版會限制進階功能或加上浮水印，用戶付費升級至完整版後即可解鎖限制。"
+        exp: "許多共享軟件（例如修圖或剪片軟體）的試用版會加入功能限制或浮水印，付費註冊後才能解除限制。"
       },
       {
-        q: "【共享軟件】對消費者而言有什麼主要好處？",
+        q: "對於消費者或學生而言，【共享軟件】特許權模式帶來什麼核心好處？",
         options: [
-          "可以直接獲得軟件的版權並將其改名出售",
-          "在決定付費購買前，能親身體驗軟件是否符合自己的需求與電腦相容性",
-          "試用期滿後就自動變成開放源碼軟件"
+          "可以在實際付款購買前，親身體驗軟件功能與電腦系統的相容性",
+          "可以在免費試用期結束後，直接自動合法獲得該軟件的完整版權",
+          "可以在下載安裝後，自由將該軟件更換商標並作為自己的產品出售"
         ],
-        ans: 1,
-        exp: "【共享軟件】降低了消費者的決策風險，讓用戶先親身測試功能與相容性，確認合用後才付費購買。"
+        ans: 0,
+        exp: "共享軟件遵循「購買前先試用（Try before you buy）」原則，讓消費者在評估相容性與實用性後再作付費決策。"
       },
       {
-        q: "某防毒軟件提供「30天全功能免費試用」，試用期過後必須輸入付費序號才能繼續更新病毒庫。這屬於：",
-        options: [
-          "免費軟件 (Freeware)",
-          "開放源碼軟件 (Open Source Software)",
-          "共享軟件 (Shareware)"
-        ],
-        ans: 2,
-        exp: "設有免費試用期限（30天）、期滿後需付費才能繼續享有服務或功能，正是【共享軟件】的標準特徵。"
-      },
-      {
-        q: "某影片剪輯軟件可免費下載剪片，但匯出影片時畫面中央會強制印上大大的公司浮水印，需付費購買專業版才可移除。這屬於：",
+        q: "某防毒軟件提供「30天全功能免費試用」，到期後須付費購買金鑰才可更新病毒庫。這屬於：",
         options: [
           "共享軟件 (Shareware)",
-          "開放源碼軟件 (Open Source Software)",
-          "公共領域軟件 (Public Domain)"
+          "免費軟件 (Freeware)",
+          "開放源碼軟件 (Open Source Software)"
         ],
         ans: 0,
-        exp: "透過限制部分功能或加上浮水印讓用戶免費試用體驗，需付費才可獲得無限制完整版的模式，屬於【共享軟件】。"
+        exp: "限期免費試用、期滿限制關鍵服務（如病毒庫更新）並驅使用戶購買，完全符合【共享軟件】的定義。"
       },
       {
-        q: "用戶在免費試用期內使用【共享軟件】時，是否可以查看或修改它的原始碼（Source Code）？",
+        q: "某修圖軟體可免費體驗，但輸出的圖片中下角會印有大大的公司浮水印，付費方可消除。這屬於：",
         options: [
-          "可以，所有共享軟件都會公開原始碼",
-          "不可以，共享軟件同樣受版權保護且不公開原始碼",
-          "只要試用超過 10 天就會自動公開原始碼"
+          "共享軟件 (Shareware)",
+          "免費軟件 (Freeware)",
+          "開放源碼軟件 (Open Source Software)"
         ],
-        ans: 1,
-        exp: "【共享軟件】與商用軟件一樣是封閉源碼（Closed Source）的，開發者保留版權，用戶無論是否付費都不能修改其原始碼。"
+        ans: 0,
+        exp: "透過在輸出端添加浮水印限制、並以付費解鎖作為賣點的軟體，屬於【共享軟件】的「限制功能」模式。"
       },
       {
-        q: "當【共享軟件】的免費試用期屆滿後，如果用戶仍想繼續合法使用該軟件，應該怎樣做？",
+        q: "用戶在免費試用【共享軟件】的期間，是否享有檢視或修改其程式原始碼的權利？",
         options: [
-          "將電腦的系統日期不斷調回過去以逃避檢查",
-          "向開發商付費註冊，購買正式版許可證（License Key）",
-          "到非法網站下載註冊機（Keygen）破解軟件"
+          "沒有權利，共享軟件為封閉源碼，開發者仍牢牢保留其軟件版權",
+          "享有權利，只要用戶下載了安裝包，即可在遵守條約下修改源碼",
+          "部分享有，只要用戶連續試用超過十天，便會自動解鎖源碼權限"
         ],
-        ans: 1,
-        exp: "試用期滿後，用戶應向開發商付費購買正式授權金鑰，否則應將軟件從電腦中卸載（Uninstall）。"
+        ans: 0,
+        exp: "【共享軟件】是封閉源碼（Closed Source）的，用戶只有在合約限制下試用的權利，不得檢視或修改原始碼。"
+      },
+      {
+        q: "當【共享軟件】的免費試用期屆滿後，如果用戶仍想繼續使用，以下哪項是合法的做法？",
+        options: [
+          "向軟件開發商支付費用，購買並輸入正式的授權許可金鑰",
+          "在網絡上尋找非法註冊機，生成虛擬金鑰以強行激活軟件",
+          "通過修改電腦系統的本地時間，來無限期延長軟件試用期"
+        ],
+        ans: 0,
+        exp: "試用期過後，用戶必須付費註冊以取得正式許可金鑰，若不打算付費，則應停止使用並將軟體卸載。"
       }
     ],
     FREEWARE: [
       {
-        q: "你採集到代表【免費軟件】的深海藍寶石！請問免費軟件（Freeware）有什麼特點？",
+        q: "你採集到【免費軟件】藍寶石！請問免費軟件（Freeware）最主要的特點是什麼？",
         options: [
-          "完全免費且可無限期使用，但開發者保留版權，且「不會」公開原始碼",
-          "只可免費試用 7 天，之後必須付費",
-          "公開所有原始碼，任何人都可以隨意修改並拿去賣錢"
+          "允許用戶永久免費且無限期使用，但開發者保留版權且不公開源碼",
+          "允許用戶在 30 天內免費使用，過期後必須輸入產品金鑰激活",
+          "允許用戶自由取得並修改程式原始碼，且能夠任意分發衍生版本"
         ],
         ans: 0,
-        exp: "【免費軟件】讓用戶免費且無限期使用，但開發者依然保留軟件版權（Copyright），且不會公開原始碼。"
+        exp: "【免費軟件】永久免費供公眾使用，但它受版權保護，開發商不公開原始碼，用戶不得擅自修改程式。"
       },
       {
-        q: "以下哪一組日常軟件屬於【免費軟件（Freeware）】？",
+        q: "以下哪一組我們日常使用的電腦程式，全部屬於【免費軟件（Freeware）】？",
         options: [
-          "Google Chrome 瀏覽器、Adobe Acrobat Reader PDF 閱讀器",
-          "Microsoft Office 365 付費版、Adobe Photoshop CC",
-          "Linux Ubuntu 作業系統、LibreOffice"
+          "永久免費使用的 Google Chrome 瀏覽器以及 Acrobat Reader",
+          "需要付費購買的 Photoshop 圖像處理以及 Windows 11 作業系統",
+          "完全開源並由社群共同維護的 Linux 系統以及 LibreOffice"
         ],
         ans: 0,
-        exp: "Google Chrome 及 Acrobat Reader 均可免費無限期下載及使用，但原廠不公開其底層原始碼，屬於【免費軟件】。"
+        exp: "Chrome 瀏覽器與 Acrobat Reader 均可免費無限期使用，但原廠不公開其底層代碼，屬於【免費軟件】。"
       },
       {
-        q: "用戶下載並使用【免費軟件】時，以下哪一項行為是「違法或不被允許」的？",
+        q: "用戶在合法下載並使用【免費軟件】時，以下哪一種行為是「不被允許或侵權」的？",
         options: [
-          "不花一分錢長期在個人電腦上使用該軟件",
-          "擅自反編譯、修改程式內部結構，或將其打包當作自己的產品出售圖利",
-          "向朋友推薦去官方網站免費下載該軟件"
+          "長期在個人電腦中開啟此軟件以處理日常生活中的各種工作",
+          "將程式進行反編譯修改、破解內部結構並包裝成自製產品轉售",
+          "將官方下載網址分享給學校同學，推薦他們一起下載使用"
         ],
         ans: 1,
-        exp: "【免費軟件】只免費授權「使用」，開發者仍擁有版權。用戶不得擅自修改二進制程式碼、逆向工程或將其轉售圖利。"
+        exp: "【免費軟件】只授予免費使用權。反編譯（Decompile）、修改核心代碼或將其轉售圖利，依然屬於侵犯著作權的違法行為。"
       },
       {
-        q: "【免費軟件（Freeware）】與【開放源碼軟件（Open Source）】最大的分別是什麼？",
+        q: "【免費軟件（Freeware）】與【開放源碼軟件（Open Source）】最大的差別是什麼？",
         options: [
-          "免費軟件需要付錢，開放源碼軟件不用付錢",
-          "免費軟件「不公開原始碼」且不可修改；開放源碼軟件「公開原始碼」並允許自由修改",
-          "免費軟件只能用 30 天，開放源碼軟件可以用 60 天"
+          "免費軟件「不公開原始碼」且不准修改；開源軟件「公開原始碼」且允許自由修改",
+          "免費軟件需要用戶每個月支付版權費；開源軟件則完全不需要用戶付費購買授權",
+          "免費軟件設有 30 天的使用時間限制；開源軟件則容許用戶無限制永久性使用"
         ],
-        ans: 1,
-        exp: "兩者雖然通常都不用付費，但【免費軟件】是封閉源碼（Closed Source）的，用戶只能使用而不能檢視或修改原始碼。"
+        ans: 0,
+        exp: "免費軟件與開源軟件雖大都不收錢，但免費軟件是封閉源碼（Closed Source）的，大眾無法檢視、修改或優化其原始代碼。"
       },
       {
-        q: "某獨立遊戲開發者將自己製作的小遊戲放上網供大眾永久免費遊玩，但不公開遊戲源碼。這屬於：",
+        q: "某獨立開發者將自製小遊戲上載，供大眾永久免費遊玩，但不公開代碼。這屬於：",
         options: [
-          "商用軟件 (Commercial Software)",
+          "免費軟件 (Freeware)",
           "共享軟件 (Shareware)",
-          "免費軟件 (Freeware)"
+          "商用軟件 (Commercial Software)"
         ],
-        ans: 2,
-        exp: "永久免費供大眾使用、同時保留版權且不公開原始碼，完全符合【免費軟件】的定義。"
+        ans: 0,
+        exp: "不收費、無限期使用，同時不對大眾公開遊戲底層代碼並保留版權，完全符合【免費軟件】的定義。"
       },
       {
-        q: "我們日常在電腦使用的通訊軟件如 WhatsApp 桌面版、Skype 或 Zoom 基本免費版，主要屬於哪一類軟件？",
+        q: "我們常用的電腦通訊軟體如 Skype、WhatsApp 桌面版或 LINE，主要屬於哪類軟件？",
         options: [
           "免費軟件 (Freeware)",
           "開放源碼軟件 (Open Source Software)",
-          "必先付費的盒裝商用軟件"
+          "需要先付費購買授權才可安裝的商用軟件"
         ],
         ans: 0,
-        exp: "WhatsApp 桌面版與 Skype 可免費無限期下載及通話，但涉及專有加密與通訊技術，不公開原始碼，屬於【免費軟件】。"
+        exp: "這些通訊軟體可免費無限期使用，但基於商業機密與通信安全，其核心代碼完全封閉保密，屬於【免費軟件】。"
       },
       {
-        q: "部分【免費軟件】在安裝時可能會順帶詢問是否安裝贊助商廣告工具列（Adware），用戶在安裝時應注意什麼？",
+        q: "有些免費軟體在安裝時會詢問是否勾選安裝贊助商軟體（Adware），用戶應該：",
         options: [
-          "免費軟件沒有版權，可以隨便修改安裝檔",
-          "從官方網站下載，並細閱安裝畫面選項，取消勾選不需要的附加捆綁程式",
-          "免費軟件一定會在 3 天後自動鎖死電腦"
+          "仔細閱讀安裝畫面選項，手動取消勾選不需要的捆綁式廣告程式",
+          "直接下載並不斷點擊快速安裝，因為贊助商程式一定對電腦有益",
+          "立刻停止安裝，因為夾帶廣告的免費軟體在安裝後必定會鎖死硬碟"
         ],
-        ans: 1,
-        exp: "部分【免費軟件】依靠廣告或推薦第三方程式維持營運，用戶應從官方渠道下載並留意安裝步驟的勾選項目。"
+        ans: 0,
+        exp: "部分免費軟件依靠捆綁贊助商廣告程式（Adware）盈利，用戶安裝時應細心閱讀步驟，取消勾選不需要的捆綁軟件。"
       },
       {
-        q: "蘋果公司提供的 iTunes 或微軟提供的 Microsoft Edge 瀏覽器，用戶無須額外付費即可永久使用，但不可修改其源碼，它們屬於：",
+        q: "蘋果公司推出的 iTunes 或微軟提供的 Edge 瀏覽器，用戶不需付費便可永久使用，它們屬於：",
         options: [
+          "免費軟件 (Freeware)",
           "共享軟件 (Shareware)",
-          "開放源碼軟件 (Open Source)",
-          "免費軟件 (Freeware)"
+          "開放源碼軟件 (Open Source Software)"
         ],
-        ans: 2,
-        exp: "大廠免費提供以完善自身生態圈、無限期免費使用但不開放全部商業底層源碼的軟件，屬於【免費軟件】。"
+        ans: 0,
+        exp: "Edge 和 iTunes 對終端用戶不收取任何版權費，但代碼不向外界公開，是典型的【免費軟件】。"
       }
     ],
     OPENSOURCE: [
       {
-        q: "你採集到代表【開放源碼軟件】的翡翠綠寶石！請問開放源碼軟件最核心的精神是什麼？",
+        q: "你採集到【開放源碼軟件】綠寶石！請問開放源碼軟件最核心的精神是什麼？",
         options: [
-          "軟件的「原始碼（Source Code）」完全公開，允許任何人自由檢視、修改、改良及再發佈",
-          "軟件必須先付費購買金鑰才能下載源碼",
-          "軟件只限試用 14 天，且嚴禁任何人檢視程式碼"
+          "完全公開程式的「原始碼」，保障大眾自由檢視、修改與再發佈的權利",
+          "完全免除任何法律授權條款的約束，任何人都可以任意聲稱擁有其版權",
+          "提供 30 天的全功能免費試用期，期滿後自動引導用戶付費購買授權"
         ],
         ans: 0,
-        exp: "【開放源碼軟件（Open Source Software）】公開底層原始碼，賦予使用者自由使用、研究運作原理、修改除錯及再發佈的權利。"
+        exp: "【開放源碼軟件（Open Source）】的核心是「源碼公開」，賦予大眾研究程式運作、修改除錯以及再散播改良版的自由。"
       },
       {
-        q: "以下哪一組軟件全部屬於著名的【開放源碼軟件】？",
+        q: "以下哪一組我們常聽到的日常軟件，全部屬於著名的【開放源碼軟件】？",
         options: [
-          "Linux 作業系統、LibreOffice、7-Zip 壓縮軟件、VLC 播放器",
-          "Windows 11、Microsoft Word、WinRAR",
-          "Adobe Premiere Pro、Skype、WhatsApp"
+          "Linux 作業系統、LibreOffice 文書軟體、VLC 播放器",
+          "Windows 11 專業版、MS Word 文書軟體、WinRAR 壓縮",
+          "Adobe Premiere 剪片軟體、Skype 通訊、WhatsApp 桌面"
         ],
         ans: 0,
-        exp: "Linux、LibreOffice、7-Zip 及 VLC Media Player 均為全球知名的【開放源碼軟件】，任何人都能查閱其原始碼。"
+        exp: "Linux、LibreOffice 及 VLC Media Player 均是全球知名的開源軟體，其原始碼完全向大眾公開。"
       },
       {
-        q: "【開放源碼軟件】對全球軟件開發社群有什麼重要優勢？",
+        q: "【開放源碼軟件】（Open Source）的共同協作模式對開發社群有什麼好處？",
         options: [
-          "只有單一間公司能修改錯誤，其他人無法幫忙",
-          "全球各地的程式設計師可以共同參與協作、快速修復漏洞（Bug），並衍生出不同改進版本",
-          "可以強制所有下載者每個月繳交高額月費"
-        ],
-        ans: 1,
-        exp: "透過公開原始碼，全球開發者能發揮群體智慧共同審查代碼、快速修補安全漏洞，並定制出適合不同領域的分支版本。"
-      },
-      {
-        q: "以下哪一項是常見的【開放源碼軟件】授權條款（License）名稱？",
-        options: [
-          "GNU GPL（通用公共授權條款）及 MIT License",
-          "30-Day Trial 限時試用條款",
-          "All Rights Reserved 封閉商業機密條款"
+          "集結全球開發者共同審查代碼、快速修復系統漏洞，並衍生定制版本",
+          "強制所有下載和使用該軟件的用戶每月向社群提交固定金額的維護費",
+          "限制只有特定國家的程式員可以進行修改，從而保證代碼的純潔性"
         ],
         ans: 0,
-        exp: "GNU GPL、MIT License 及 Apache License 都是國際通用的【開放源碼軟件】授權條款，用法律保障代碼的開放與自由傳播。"
+        exp: "開源軟件依靠社群協作，全球程式員能共同審查代碼、迅速修復安全漏洞（Bug），並客製化出適合各領域的分支版本。"
       },
       {
-        q: "如果一間學校想將某套【開放源碼軟件】的介面翻譯成繁體中文並加入校本功能，是否合法？",
+        q: "以下哪一項是國際上用來規範及保障【開放源碼軟件】自由傳播的授權條款？",
         options: [
-          "完全合法，因為開放源碼軟件允許用戶自由修改、改良及在遵守開源條款下再發佈",
-          "不合法，任何軟件都絕對不可以修改半個字",
-          "必須先向開發者支付一筆修改罰款才可以改"
+          "GNU GPL（通用公共授權條款）以及 MIT 授權條款",
+          "30-Day Trial（三十天免費限時試用授權條款）",
+          "All Rights Reserved（版權所有且禁止反編譯條款）"
         ],
         ans: 0,
-        exp: "【開放源碼軟件】的重大優點正是容許用家（如學校或研究機構）根據自身需求自由修改、中文化或增減功能。"
+        exp: "GNU GPL、MIT License 等是開源領域最著名的授權條款，以法律手段保障代碼在流傳過程中持續保持開源特質。"
       },
       {
-        q: "在智能手機領域，由 Google 主導開發並公開底層源碼，讓不同手機品牌自由定制系統介面的作業系統是：",
+        q: "如果一間學校想將某套開源軟件翻譯成繁體中文並加入校本功能，這是否合法？",
         options: [
-          "Apple iOS（封閉專有系統）",
-          "Android 開放源碼計劃（AOSP）",
-          "Windows 95 盒裝版"
+          "完全合法，因為開源條款保障用戶擁有自由修改、改良及再發佈的權利",
+          "完全違法，因為開源軟件只允許原創團隊修改代碼，他人修改會被起訴",
+          "部分合法，但學校必須在每次使用修改後的軟件時向原作者支付修改費"
         ],
-        ans: 1,
-        exp: "Android 底層基於 Linux 並透過 AOSP（Android Open Source Project）開放源碼，因此各大手機廠商能自由修改並搭載於不同裝置。"
+        ans: 0,
+        exp: "【開放源碼軟件】賦予使用者「修改原始碼」的自由，學校能因應教學需要進行中文化或功能客製，既合法亦不需付費。"
       },
       {
-        q: "我們在電腦課學習編程常用的 Python 語言、Blender 3D 繪圖軟件及 Audacity 音效編輯軟件，全部屬於：",
+        q: "在手機系統中，由 Google 推出並公開原始碼、容許各廠商自由定制介面的是：",
+        options: [
+          "Android 開放源碼計劃 (AOSP)",
+          "Apple iOS 封閉源碼專有作業系統",
+          "Microsoft Windows 10 行動版系統"
+        ],
+        ans: 0,
+        exp: "Android 系統底層基於 Linux 開源內核，並透過 AOSP 開源計劃發佈，允許各大手機品牌客製化自己的系統 UI。"
+      },
+      {
+        q: "我們在編程課常用的 Python 語言、Blender 3D 及 Audacity 音效編輯，全部屬於：",
         options: [
           "開放源碼軟件 (Open Source Software)",
-          "必須先付費購買的商用軟件",
-          "只能試用 15 天的共享軟件"
+          "需要購買批量許可證的商用軟件",
+          "設有 14 天免費體驗限制的共享軟件"
         ],
         ans: 0,
-        exp: "Python、Blender 及 Audacity 都是極受教育界歡迎的【開放源碼軟件】，既免費又公開完整原始碼。"
+        exp: "Python 語言、Blender 及 Audacity 都是廣受教育界歡迎的【開放源碼軟體】，免費且公開底層程式碼。"
       },
       {
-        q: "為什麼資訊保安專家認為【開放源碼軟件】通常具有很高的安全性與透明度？",
+        q: "為什麼網絡資訊保安專家普遍認為【開放源碼軟件】具有極高的透明度與安全性？",
         options: [
-          "因為全世界專家都能檢視其原始碼，容易發現並修補隱藏漏洞或後門程式",
-          "因為開放源碼軟件不能連接互聯網",
-          "因為開放源碼軟件每星期都會自動刪除硬碟資料"
+          "因為全球專家都能檢視原始碼，容易集思廣益發現並迅速修補漏洞",
+          "因為開源軟件設有防駭客隔離機制，安裝後電腦絕對不能連接網絡",
+          "因為開源軟件具備定時自我清理功能，每週會自動格式化硬碟數據"
         ],
         ans: 0,
-        exp: "公開透明的原始碼讓全球資安專家都能進行同儕審查（Peer Review），任何惡意後門或程式漏洞都無所遁形並能迅速修補。"
+        exp: "公開原始碼允許全球資安人員進行同儕審查（Peer Review），能及早剔除隱藏的惡意後門或程式漏洞，並迅速發佈修補更新。"
       }
     ]
   };
 
-  // 答對時的讚賞與鼓勵字句
   const PRAISE_QUOTES = [
     "🌟 基因文獻鑑定完全正確！你的軟件特許權知識就像侏羅紀琥珀一樣珍貴！",
     "🦖 太棒了！精準掌握概念，連遠古霸王龍都擋不住你的鑽探步伐！",
@@ -1071,7 +1174,6 @@
     "🏆 專業級表現！考古總部對你的鑑定能力讚不絕口，繼續向下開採！"
   ];
 
-  // 答錯時的溫暖打氣鼓勵字句
   const ENCOURAGE_QUOTES = [
     "💪 沒關係！侏羅紀探險總會遇到小挫折，讀懂上方的正確解析，下一顆寶石你一定能答對！",
     "🌱 別氣餒！每一次答錯都是加深記憶的好機會，記住這個關鍵特徵，我們繼續往下掘！",
@@ -1092,6 +1194,10 @@
   const depthDisplay = document.getElementById("depth-display");
   const scoreDisplay = document.getElementById("score-display");
   const exitBtn = document.getElementById("exit-btn");
+
+  // 右下角「空白鍵加速」按鈕元素
+  const btnTouchBoost = document.getElementById("btn-touch-boost");
+  const touchBoostLabel = document.getElementById("touch-boost-label");
 
   // 首頁與結算元素
   const menuOverlay = document.getElementById("menu-overlay");
@@ -1128,7 +1234,6 @@
   let baseScrollSpeed = 2.3;
   let scrollSpeed = 2.3;
 
-  // 每種寶石的成功開採數量統計
   let gemStats = {
     COMMERCIAL: 0,
     SHAREWARE: 0,
@@ -1136,31 +1241,27 @@
     OPENSOURCE: 0
   };
 
-  // 加速技能狀態 (單位：frame, 60fps)
   const BOOST_DURATION_MAX = 150; // 2.5 秒加速
   const BOOST_COOLDOWN_MAX = 480; // 8 秒冷卻
   let boostTimer = 0;
   let boostCooldown = 0;
 
-  // 特效變數
   let screenShake = 0;
   let redFlashAlpha = 0;
 
-  // 鑽頭玩家設定
   const driller = {
     x: canvas.width / 2,
     y: 120,
     vx: 0,
     maxSpeed: 6.0,
     angle: 0,
-    hasShield: false, // 保護罩狀態（最多 1 層，不可累積）
+    hasShield: false,
     invincibleTimer: 0
   };
 
   const keys = { left: false, right: false };
   let mouseTargetX = null;
 
-  // 場景陣列
   let tunnelPath = [];
   let items = [];
   let particles = [];
@@ -1197,7 +1298,6 @@
     return QUESTION_POOLS[catKey][idx];
   }
 
-  // 返回首頁功能
   function quitToHome() {
     gameState = "MENU";
     keys.left = false;
@@ -1207,7 +1307,6 @@
     menuOverlay.style.display = "flex";
   }
 
-  // 啟動新遊戲
   function initGame() {
     lives = MAX_LIVES;
     score = 0;
@@ -1268,7 +1367,6 @@
     obstacleSpawnCounter = 0;
     powerupSpawnCounter = 0;
 
-    // 預先生成稀疏的初始物件
     spawnGemAtY(340);
     spawnGemAtY(600);
     spawnObstaclesAtY(250);
@@ -1281,18 +1379,16 @@
     gameState = "DRILLING";
   }
 
-  // 觸發空白鍵渦輪加速
   function triggerTurboBoost() {
     if (gameState !== "DRILLING") return;
     if (boostTimer <= 0 && boostCooldown <= 0) {
       boostTimer = BOOST_DURATION_MAX;
       spawnBurstParticles(driller.x, driller.y - 20, "#00e5ff", 18);
-      addFloatingText("⚡ 渦輪加速啟動！", driller.x, driller.y - 30, "#00e5ff");
+      addFloatingText("⚡ 空白鍵渦輪加速啟動！", driller.x, driller.y - 30, "#00e5ff");
       updateHUD();
     }
   }
 
-  // 產生單顆四色寶石（保持稀疏間距）
   function spawnGemAtY(spawnY) {
     const catKeys = Object.keys(GEM_CATEGORIES);
     const chosenKey = catKeys[Math.floor(Math.random() * catKeys.length)];
@@ -1310,7 +1406,6 @@
     });
   }
 
-  // 產生極稀有的地底道具（保護罩 SHIELD 或 回復藥水 POTION）
   function spawnRarePowerupAtY(spawnY) {
     let px = Math.random() * (canvas.width - 160) + 80;
     for (let t of items) {
@@ -1319,7 +1414,6 @@
       }
     }
 
-    // 若玩家已滿血且無護盾，優先出護盾；若已有護盾且扣血，優先出藥水；否則各 50%
     let pType = Math.random() < 0.5 ? "SHIELD" : "POTION";
     if (driller.hasShield && lives < MAX_LIVES) pType = "POTION";
     else if (!driller.hasShield && lives === MAX_LIVES) pType = "SHIELD";
@@ -1334,7 +1428,6 @@
     });
   }
 
-  // 產生無文字精緻頑石、恐龍化石或移動毒蠍
   function spawnObstaclesAtY(spawnY) {
     const currentDepth = Math.floor(depth);
     let count = 1;
@@ -1399,7 +1492,7 @@
     }
   }
 
-  // 鍵盤與滑鼠控制
+  // 鍵盤控制
   window.addEventListener("keydown", (e) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
     if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
@@ -1420,19 +1513,40 @@
     if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
   });
 
+  // 精準轉換縮放後的滑鼠與觸控 X 座標
+  function getCanvasLogicalX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    return ((clientX - rect.left) / rect.width) * canvas.width;
+  }
+
   canvas.addEventListener("mousemove", (e) => {
     if (gameState !== "DRILLING") return;
-    const rect = canvas.getBoundingClientRect();
-    mouseTargetX = e.clientX - rect.left;
+    mouseTargetX = getCanvasLogicalX(e.clientX);
   });
   canvas.addEventListener("mouseleave", () => {
     mouseTargetX = null;
   });
+  canvas.addEventListener("touchstart", (e) => {
+    if (gameState !== "DRILLING") return;
+    mouseTargetX = getCanvasLogicalX(e.touches[0].clientX);
+  }, { passive: true });
   canvas.addEventListener("touchmove", (e) => {
     if (gameState !== "DRILLING") return;
     e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    mouseTargetX = e.touches[0].clientX - rect.left;
+    mouseTargetX = getCanvasLogicalX(e.touches[0].clientX);
+  }, { passive: false });
+  canvas.addEventListener("touchend", () => {
+    mouseTargetX = null;
+  });
+
+  // 右下角「空白鍵加速」按鈕事件綁定
+  btnTouchBoost.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    triggerTurboBoost();
+  });
+  btnTouchBoost.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    triggerTurboBoost();
   }, { passive: false });
 
   boostBadge.addEventListener("click", triggerTurboBoost);
@@ -1472,7 +1586,6 @@
     depthDisplay.textContent = `${Math.floor(depth)} m`;
     scoreDisplay.textContent = score;
 
-    // 保護罩狀態顯示
     if (driller.hasShield) {
       shieldBadge.classList.add("active");
       shieldStatus.textContent = "開啟";
@@ -1481,22 +1594,25 @@
       shieldStatus.textContent = "無";
     }
 
-    // 加速技能狀態顯示
     boostBadge.classList.remove("boosting", "cooldown");
+    btnTouchBoost.classList.remove("cooldown");
     if (boostTimer > 0) {
       boostBadge.classList.add("boosting");
       const sec = (boostTimer / 60).toFixed(1);
       boostStatus.textContent = `加速中 ${sec}s`;
+      touchBoostLabel.textContent = `加速中\n${sec}s`;
     } else if (boostCooldown > 0) {
       boostBadge.classList.add("cooldown");
+      btnTouchBoost.classList.add("cooldown");
       const cdSec = Math.ceil(boostCooldown / 60);
       boostStatus.textContent = `冷卻 ${cdSec}s`;
+      touchBoostLabel.textContent = `冷卻中\n${cdSec}s`;
     } else {
-      boostStatus.textContent = "加速就緒 [Space]";
+      boostStatus.textContent = "空白鍵加速";
+      touchBoostLabel.textContent = "空白鍵加速";
     }
   }
 
-  // 觸發寶石問題彈出視窗
   function triggerGemQuiz(gemItem) {
     gameState = "QUIZ";
     keys.left = false;
@@ -1576,7 +1692,6 @@
     }
   });
 
-  // 顯示精簡版結算畫面
   function endGame() {
     gameState = "OVER";
     const finalDepth = Math.floor(depth);
@@ -1596,7 +1711,7 @@
     } else if (score >= 900 || totalGems >= 7) {
       comment = "⭐⭐⭐⭐ 【琥珀礦坑資深探勘專家】<br>成績相當出色！已扎實掌握各類軟件授權概念，繼續向更深地心挑戰吧！";
     } else if (score >= 400 || totalGems >= 4) {
-      comment = "⭐⭐⭐ 【精英古生物探險隊員】<br>已掌握基本的軟件分類知識！善用保護罩與空白鍵加速，下次一定能創下更高紀錄！";
+      comment = "⭐⭐⭐ 【精英探險隊員】<br>已掌握基本的軟件分類知識！善用保護罩與空白鍵加速，下次一定能創下更高紀錄！";
     } else {
       comment = "⭐⭐ 【實習地質勘探員】<br>別氣餒！多留意四種軟件在「費用、試用期與公開源碼」上的分別，再試一次吧！";
     }
@@ -1605,7 +1720,6 @@
     summaryOverlay.style.display = "flex";
   }
 
-  // 主更新邏輯
   function update() {
     if (gameState !== "DRILLING") return;
 
@@ -1613,7 +1727,6 @@
     if (screenShake < 0.3) screenShake = 0;
     if (redFlashAlpha > 0) redFlashAlpha -= 0.04;
 
-    // 1. 處理空白鍵加速與冷卻計時
     if (boostTimer > 0) {
       boostTimer--;
       if (boostTimer === 0) {
@@ -1623,13 +1736,11 @@
       boostCooldown--;
     }
 
-    // 計算目前下掘捲動速度（加速期間提升 1.85 倍）
     baseScrollSpeed = Math.min(4.6, 2.3 + (depth / 240) * 0.55);
     scrollSpeed = boostTimer > 0 ? baseScrollSpeed * 1.85 : baseScrollSpeed;
     depth += scrollSpeed * 0.085;
     updateHUD();
 
-    // 2. 鑽頭左右控制
     if (keys.left) {
       driller.vx = -driller.maxSpeed;
       mouseTargetX = null;
@@ -1653,7 +1764,6 @@
 
     if (driller.invincibleTimer > 0) driller.invincibleTimer--;
 
-    // 3. 記錄挖掘隧道與鑽頭火花
     tunnelPath.push({ x: driller.x, y: driller.y, r: 29 });
     for (let i = tunnelPath.length - 1; i >= 0; i--) {
       tunnelPath[i].y -= scrollSpeed;
@@ -1673,7 +1783,6 @@
       });
     }
 
-    // 4. 更新背景岩層與螢光孢子
     bgStrata.forEach((d) => {
       d.y -= scrollSpeed;
       if (d.y < -30) {
@@ -1691,7 +1800,6 @@
       }
     });
 
-    // 5. 生成寶石（稀疏）、障礙物（隨深度增加）與稀有道具（數量很少）
     gemSpawnCounter += scrollSpeed;
     if (gemSpawnCounter >= 265) {
       gemSpawnCounter = 0;
@@ -1705,7 +1813,6 @@
       spawnObstaclesAtY(canvas.height + 50);
     }
 
-    // 稀有道具：每下掘約 520px 距離才有 65% 機率生成 1 個
     powerupSpawnCounter += scrollSpeed;
     if (powerupSpawnCounter >= 520) {
       powerupSpawnCounter = 0;
@@ -1714,7 +1821,6 @@
       }
     }
 
-    // 6. 更新地底物件與碰撞判定
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       it.y -= scrollSpeed;
@@ -1736,7 +1842,6 @@
           triggerGemQuiz(collectedGem);
           return;
         } else if (it.type === "SHIELD") {
-          // 拾取保護罩（不可累積）
           spawnBurstParticles(it.x, it.y, "#00e5ff", 22);
           if (!driller.hasShield) {
             driller.hasShield = true;
@@ -1748,7 +1853,6 @@
           items.splice(i, 1);
           continue;
         } else if (it.type === "POTION") {
-          // 拾取回復藥水（不可超過 5 顆心上限）
           spawnBurstParticles(it.x, it.y, "#ff4081", 22);
           if (lives < MAX_LIVES) {
             lives = Math.min(MAX_LIVES, lives + 1);
@@ -1760,9 +1864,7 @@
           items.splice(i, 1);
           continue;
         } else if (driller.invincibleTimer <= 0) {
-          // 撞擊頑石、恐龍化石或移動毒蠍
           if (driller.hasShield) {
-            // 保護罩抵擋一次攻擊並消失
             driller.hasShield = false;
             driller.invincibleTimer = 35;
             screenShake = 6;
@@ -1795,7 +1897,6 @@
       }
     }
 
-    // 7. 粒子與浮動文字更新
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx;
@@ -1812,9 +1913,8 @@
     }
   }
 
-  // === 精緻圖案繪製函式庫 (全向量無文字) ===
+  // === 精緻圖案繪製函式庫 ===
 
-  // 1. 繪製璀璨八角切面琥珀寶石
   function drawLuxuryGem(ctx, r, info, pulse) {
     const glowGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r + 14);
     glowGrad.addColorStop(0, info.glow);
@@ -1880,13 +1980,11 @@
     ctx.restore();
   }
 
-  // 2. 繪製稀有道具：能量保護罩 (SHIELD) 與 基因回復藥水 (POTION) (無文字精緻圖案)
   function drawPowerupItem(ctx, r, type, pulse) {
     const scale = 1 + Math.sin(pulse * 1.5) * 0.07;
     ctx.scale(scale, scale);
 
     if (type === "SHIELD") {
-      // 藍色能量光暈
       const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 12);
       glow.addColorStop(0, "rgba(0, 229, 255, 0.7)");
       glow.addColorStop(1, "rgba(0, 229, 255, 0)");
@@ -1895,14 +1993,12 @@
       ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
       ctx.fill();
 
-      // 外圈能量環
       ctx.strokeStyle = "#80deea";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 中央立體皇家盾牌徽章
       const shieldGrad = ctx.createLinearGradient(-r * 0.6, -r * 0.6, r * 0.6, r * 0.7);
       shieldGrad.addColorStop(0, "#e0f7fa");
       shieldGrad.addColorStop(0.4, "#00acc1");
@@ -1920,7 +2016,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 盾牌十字高光
       ctx.strokeStyle = "rgba(255,255,255,0.65)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1930,7 +2025,6 @@
       ctx.lineTo(r * 0.35, -r * 0.1);
       ctx.stroke();
     } else {
-      // 🧪 基因回復藥水 (精緻紅寶石玻璃燒瓶)
       const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 12);
       glow.addColorStop(0, "rgba(255, 64, 129, 0.65)");
       glow.addColorStop(1, "rgba(255, 64, 129, 0)");
@@ -1939,7 +2033,6 @@
       ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
       ctx.fill();
 
-      // 軟木塞
       ctx.fillStyle = "#d7ccc8";
       ctx.strokeStyle = "#5d4037";
       ctx.lineWidth = 2;
@@ -1948,7 +2041,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 玻璃瓶頸與圓瓶身底色
       ctx.fillStyle = "rgba(225, 245, 254, 0.85)";
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2.5;
@@ -1962,7 +2054,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 瓶內鮮紅生命藥液
       const liqGrad = ctx.createLinearGradient(0, -r * 0.2, 0, r * 0.8);
       liqGrad.addColorStop(0, "#ff4081");
       liqGrad.addColorStop(1, "#c62828");
@@ -1972,14 +2063,12 @@
       ctx.closePath();
       ctx.fill();
 
-      // 瓶身白色愛心/十字標記
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(-2.5, r * 0.05, 5, 13);
       ctx.fillRect(-6.5, r * 0.05 + 4, 13, 5);
     }
   }
 
-  // 3. 繪製精緻無文字「立體多切面玄武頑石」
   function drawDetailedRock(ctx, r, rot) {
     ctx.save();
     ctx.rotate(rot);
@@ -2043,7 +2132,6 @@
     ctx.restore();
   }
 
-  // 4. 繪製精緻無文字「侏羅紀恐龍骨骼化石」（霸王龍頭骨 / 菊石 / 恐龍肋骨）
   function drawDetailedFossil(ctx, r, style, rot) {
     ctx.save();
     ctx.rotate(rot);
@@ -2140,7 +2228,6 @@
     ctx.restore();
   }
 
-  // 5. 繪製侏羅紀探勘鑽頭車 (含保護罩力場與渦輪加速特效)
   function drawJurassicDriller(ctx) {
     ctx.save();
     ctx.translate(driller.x, driller.y);
@@ -2150,7 +2237,6 @@
       ctx.globalAlpha = 0.45;
     }
 
-    // 雙車頭超廣角探照燈光束
     const beamGrad = ctx.createRadialGradient(0, 26, 4, 0, 130, 120);
     beamGrad.addColorStop(0, boostTimer > 0 ? "rgba(0, 229, 255, 0.48)" : "rgba(255, 235, 130, 0.42)");
     beamGrad.addColorStop(1, "rgba(255, 235, 130, 0)");
@@ -2163,7 +2249,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // 頂部推進噴氣火焰（渦輪加速時變成超長藍白離子火柱）
     const isBoost = boostTimer > 0;
     const flameLen = isBoost ? 28 + Math.random() * 14 : 10 + Math.random() * 8;
     ctx.fillStyle = isBoost ? "#00e5ff" : "#ff9800";
@@ -2173,7 +2258,6 @@
     ctx.lineTo(12, -28);
     ctx.fill();
 
-    // 重型防滑履帶
     ctx.fillStyle = "#1c2833";
     ctx.strokeStyle = "#566573";
     ctx.lineWidth = 2;
@@ -2183,7 +2267,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // 侏羅紀公園經典紅黃綠條紋裝甲車身
     const bodyGrad = ctx.createLinearGradient(-20, -26, 20, 14);
     bodyGrad.addColorStop(0, "#ffd54f");
     bodyGrad.addColorStop(0.55, "#f57f17");
@@ -2196,7 +2279,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // 圓頂防彈玻璃艙與探險家
     ctx.fillStyle = "#e1f5fe";
     ctx.beginPath();
     ctx.arc(0, -8, 12, 0, Math.PI * 2);
@@ -2210,7 +2292,6 @@
     ctx.textBaseline = "middle";
     ctx.fillText("🤠", 0, -7);
 
-    // 旋轉鎢鋼螺旋鑽頭錐體
     const drillGrad = ctx.createLinearGradient(-18, 12, 18, 42);
     drillGrad.addColorStop(0, "#eceff1");
     drillGrad.addColorStop(0.5, "#90a4ae");
@@ -2236,7 +2317,6 @@
     ctx.lineTo(6, 32 + offset * 0.35);
     ctx.stroke();
 
-    // 🛡️ 若擁有保護罩，繪製環繞車身的半透明六角能量力場
     if (driller.hasShield) {
       ctx.save();
       const shieldPulse = 1 + Math.sin(Date.now() * 0.008) * 0.04;
@@ -2276,7 +2356,6 @@
     return grad;
   }
 
-  // 主繪圖迴圈
   function draw() {
     ctx.save();
     if (screenShake > 0) {
@@ -2287,11 +2366,9 @@
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. 地層漸變背景
     ctx.fillStyle = getSoilGradientByDepth();
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 2. 地底沉積岩紋理斑塊
     ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
     bgStrata.forEach((d) => {
       ctx.beginPath();
@@ -2299,7 +2376,6 @@
       ctx.fill();
     });
 
-    // 3. 侏羅紀螢光孢子 / 熔岩火星
     ambientSpores.forEach((sp) => {
       ctx.save();
       ctx.globalAlpha = 0.35 + Math.sin(sp.phase) * 0.25;
@@ -2310,7 +2386,6 @@
       ctx.restore();
     });
 
-    // 渦輪加速時繪製兩側高速氣流線
     if (boostTimer > 0 && gameState === "DRILLING") {
       ctx.strokeStyle = "rgba(0, 229, 255, 0.28)";
       ctx.lineWidth = 2;
@@ -2324,7 +2399,6 @@
       }
     }
 
-    // 4. 挖掘隧道陰影軌跡
     ctx.fillStyle = "rgba(12, 8, 5, 0.72)";
     tunnelPath.forEach((pt) => {
       ctx.beginPath();
@@ -2332,7 +2406,6 @@
       ctx.fill();
     });
 
-    // 5. 繪製所有地底物件（寶石、稀有道具、無字玄武頑石、無字恐龍化石、移動毒蠍）
     items.forEach((it) => {
       ctx.save();
       ctx.translate(it.x, it.y);
@@ -2366,10 +2439,8 @@
       ctx.restore();
     });
 
-    // 6. 繪製 NPC 侏羅紀鑽頭車
     drawJurassicDriller(ctx);
 
-    // 7. 粒子特效
     particles.forEach((p) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.alpha);
@@ -2380,7 +2451,6 @@
       ctx.restore();
     });
 
-    // 8. 浮動提示字
     floatingTexts.forEach((ft) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, ft.alpha);
@@ -2393,7 +2463,6 @@
       ctx.restore();
     });
 
-    // 9. 受擊紅色警戒閃光
     if (redFlashAlpha > 0) {
       ctx.fillStyle = `rgba(211, 47, 47, ${redFlashAlpha})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
